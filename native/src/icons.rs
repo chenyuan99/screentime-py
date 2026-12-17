@@ -2,13 +2,7 @@
 use gpui::{Image, ImageFormat};
 use rusqlite::{Connection, OpenFlags};
 use screen_time::{Report, Row};
-use std::{
-    collections::HashMap,
-    env,
-    path::{Path, PathBuf},
-    sync::Arc,
-    time::Duration,
-};
+use std::{collections::HashMap, path::Path, sync::Arc, time::Duration};
 
 #[derive(Default)]
 pub struct Icons {
@@ -28,11 +22,7 @@ fn png(data: Vec<u8>) -> Option<Arc<Image>> {
     Some(Arc::new(Image::from_bytes(ImageFormat::Png, data)))
 }
 fn cache() -> Option<Connection> {
-    let config = env::var_os("XDG_CONFIG_HOME")
-        .filter(|s| !s.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
-    let path = config.join("google-chrome/Default/Favicons");
+    let path = crate::chrome::profile()?.join("Favicons");
     if !path.is_file() {
         return None;
     }

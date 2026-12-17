@@ -82,6 +82,7 @@ struct View {
     day: usize,
     compact: bool,
     managed: bool,
+    stayfocusd: bool,
     query: String,
     focus: FocusHandle,
     scroll: UniformListScrollHandle,
@@ -111,6 +112,7 @@ impl View {
             day,
             compact,
             managed: matches!(mode, Mode::Slot { .. }),
+            stayfocusd: !compact && crate::chrome::has_stayfocusd(),
             query: String::new(),
             focus,
             scroll: UniformListScrollHandle::new(),
@@ -399,6 +401,17 @@ impl View {
                     .child(text(share, 12., SUB)),
             )
     }
+    fn shortcut(label: &'static str, profile: bool) -> impl IntoElement {
+        text(label, 12., LILAC).id(label).cursor_pointer()
+            .hover(|s|s.text_color(rgb(TEXT)))
+            .on_click(move |_,_,cx| {
+                cx.background_executor().spawn(async move {
+                    if !matches!(crate::chrome::shortcut(profile).status(),Ok(status) if status.success()){
+                        eprintln!("Could not open StayFocusd in Chrome");
+                    }
+                }).detach();
+            })
+    }
     fn details(&self, cx: &mut Context<Self>) -> Div {
         let mut panel = col()
             .size_full()
@@ -412,15 +425,21 @@ impl View {
                     .child(
                         row()
                             .gap(px(16.))
-                            .child(text(
-                                if self.failed {
-                                    "Update failed"
-                                } else {
-                                    "On this device"
-                                },
-                                12.,
-                                SUB,
-                            ))
+                            .when(self.stayfocusd && !self.failed, |r| {
+                                r.child(Self::shortcut("StayFocusd ↗", false))
+                                    .child(Self::shortcut("Profile ↗", true))
+                            })
+                            .when(!self.stayfocusd || self.failed, |r| {
+                                r.child(text(
+                                    if self.failed {
+                                        "Update failed"
+                                    } else {
+                                        "On this device"
+                                    },
+                                    12.,
+                                    SUB,
+                                ))
+                            })
                             .child(
                                 bold("×", 19., TEXT)
                                     .id("close")

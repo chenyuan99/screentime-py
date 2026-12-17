@@ -50,7 +50,7 @@ If Chrome has 60 minutes of focus and YouTube accounts for 40 minutes, the list 
 
 The desktop sets the total. The extension stores daily hostname totals, so the split is an estimate. The report first matches standalone Chrome web apps by hostname. It then scales any excess site time to fit that day's remaining Chrome time. The weekly view adds the seven daily results. Local dates follow your system time zone.
 
-The widget groups bare and www domains, combines common YouTube aliases and keeps YT Music separate. It uses offline brand names and icons cached in Chrome’s Default profile. Missing icons fall back to a letter or music note. In QuickShell, StayFocusd shortcuts appear when the extension is detected in that profile. The widget does not import StayFocusd data.
+The widget groups bare and www domains, combines common YouTube aliases and keeps YT Music separate. It uses offline brand names and icons cached in Chrome’s Default profile. Missing icons fall back to a letter or music note. StayFocusd shortcuts appear when the extension is detected in that profile. The widget does not import StayFocusd data.
 
 ## Update or remove
 

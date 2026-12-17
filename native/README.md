@@ -54,7 +54,7 @@ Restart the host. It launches and stops the card with its own process using `set
 
 The background reader refreshes every 30 seconds. Set up the [app tracker and optional Chrome extension](../README.md#install) if the charts are empty. See the [privacy guide](../PRIVACY.md). The `--report` flag prints private activity as JSON, including hostnames.
 
-The Rust engine reads a week of app spans and domain totals from `XDG_STATE_HOME`. It preserves pre-tracking minutes separately, clips overlap and future spans, and allocates Chrome time by local day before summing the week. The standalone binary includes the offline brand index and a snapshot of the Python product labels in `src/products.json`. The dashboard checks local hicolor icons and the default Chrome profile’s read-only favicon cache for the top 160 weekly entries. Other rows use initials or a music note. Installed web-app label overrides and StayFocusd shortcuts remain QuickShell features.
+The Rust engine reads a week of app spans and domain totals from `XDG_STATE_HOME`. It preserves pre-tracking minutes separately, clips overlap and future spans, and allocates Chrome time by local day before summing the week. The standalone binary includes the offline brand index and a snapshot of the Python product labels in `src/products.json`. The dashboard checks local hicolor icons and the default Chrome profile’s read-only favicon cache for the top 160 weekly entries. Other rows use initials or a music note. If StayFocusd is installed in that profile, the header links to its dashboard and profile. Installed web-app label overrides remain a QuickShell feature.
 
 ## Local benchmark
 
