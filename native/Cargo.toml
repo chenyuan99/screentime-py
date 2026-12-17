@@ -1,0 +1,22 @@
+[package]
+name = "screen-time"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[features]
+default = ["desktop"]
+desktop = ["dep:gpui", "dep:gpui_platform", "dep:rusqlite"]
+
+[dependencies]
+rusqlite = { version = "0.37", optional = true }
+chrono = "0.4"
+indexmap = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+gpui = { version = "=0.3.0", default-features = false, features = ["wayland"], optional = true }
+gpui_platform = { version = "=0.3.0", default-features = false, features = ["wayland"], optional = true }
+
+[profile.release]
+opt-level = 2

@@ -23,3 +23,6 @@ before-tracking.json
 **/????-??-??.json
 /usage.json
 /report.json
+
+# Rust build artifacts
+/native/target/

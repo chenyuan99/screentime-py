@@ -41,3 +41,20 @@ jobs:
         with:
           node-version: "24"
       - run: node test/worker.test.js
+  native-report:
+    name: Rust report parity
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - run: cargo fmt --check
+      - run: cargo test --locked --no-default-features
+      - run: cargo build --locked --no-default-features
+      - run: TZ=America/New_York python3 benchmark.py --check --binary target/debug/screen-time

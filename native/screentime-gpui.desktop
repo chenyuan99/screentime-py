@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Screen Time (GPUI)
+Comment=See local app and website usage in the native dashboard
+Exec=screentime-gpui
+Icon=screentime-gpui
+Terminal=false
+Categories=Utility;
+Keywords=Screen Time;Focus;Activity;Omarchy;
+StartupWMClass=screentime-gpui

@@ -12,6 +12,8 @@ See where your time goes. This QuickShell desktop widget ranks apps and websites
 
 **Today** shows active time by hour. **Top** ranks your three most used apps and sites today. **Week** covers seven calendar days. Click the title or body to pick a day, search by name or domain, or scroll through all activity. Hover over a website to see its domains. Press Esc or click outside to close.
 
+**[Try the Rust + GPUI preview](native/README.md)** for a standalone native dashboard and an optional second card. It reads the same history. [Compare startup, memory and refresh times](native/README.md#local-benchmark).
+
 ## Install
 
 You need Omarchy 4 with its plugin commands, QuickShell (`qs`), Git and Python 3.10 or newer. No pip packages are needed to run the widget. **Windows support is planned.** Only the report calculations and related tests run on Windows today.
