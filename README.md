@@ -26,7 +26,9 @@ From the repository root, run the widget with QuickShell and Python 3.9 or newer
 qs -n -p "$PWD/widgets"
 ```
 
-To embed the widget in an existing QuickShell desktop, copy `widgets/ScreenTime.qml`, `widgets/ScreenTimeDetails.qml` and `widgets/screen_time.py` into the directory containing your `shell.qml`. Place `ScreenTime {}` in the desired layout. It has a natural size of 368 × 148. If embedded, you can skip the standalone launcher.
+To embed the widget in an existing QuickShell desktop, copy `widgets/ScreenTime.qml`, `widgets/ScreenTimeDetails.qml`, `widgets/screen_time.py` and `widgets/youtube-music.png` into the directory containing your `shell.qml`. Place `ScreenTime {}` in the desired layout. It has a natural size of 368 × 148. If embedded, you can skip the standalone launcher.
+
+The Websites view uses a local copy of the [YouTube Music favicon](https://music.youtube.com/img/favicon_96.png) for `music.youtube.com`. Other YouTube hosts use the system YouTube icon.
 
 ## Optional website tracking in Google Chrome on Linux
 

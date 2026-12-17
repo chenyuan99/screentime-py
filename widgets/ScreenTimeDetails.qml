@@ -47,6 +47,7 @@ Rectangle {
     }
 
     function websiteIcon(host) {
+        if (host.toLowerCase() === "music.youtube.com") return Qt.resolvedUrl("youtube-music.png")
         if (!/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/i.test(host)) return ""
         return report?.youtubeIcon || iconFor("youtube")
     }
