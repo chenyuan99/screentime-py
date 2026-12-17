@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 from collections import Counter
 from datetime import datetime, time, timedelta
 from pathlib import Path
@@ -51,16 +52,33 @@ def label(app):
     return (name[:1].upper() + name[1:])[:80]
 
 
+def ranked(counts, websites=False):
+    return [{"id": key, "name": key if websites else label(key), "seconds": ms / 1000}
+            for key, ms in counts.most_common()]
+
+
+def stayfocusd(config):
+    # Detect the installed extension package only. Never read browsing data.
+    directory = config / "google-chrome" / "Default" / "Extensions" / "laankejkbhbdhmipfmgcngdelahlfoji"
+    return bool(shutil.which("google-chrome-stable") and any(directory.glob("*/options.html")))
+
+
 def summary(state, now):
     directory = state / "omarchy" / "screen-time"
     days = [now.date() - timedelta(days=i) for i in range(6, -1, -1)]
     hours = [0] * 24
     week = [0] * 7
-    apps = Counter()
+    app_days, web_days = [], []
+    websites = state / "screentime-py" / "websites"
     now_ms = int(now.timestamp() * 1000)
     # The tracker can finish the midnight span in the previous date's file.
     carry = list(spans(directory, days[0] - timedelta(days=1)))
     for index, day in enumerate(days):
+        apps = Counter()
+        app_days.append(apps)
+        totals = read_json(websites / f"{day}.json")
+        web_days.append(Counter({key: value for key, value in totals.items()
+                                 if 0 < len(key) <= 253 and type(value) is int and value > 0}))
         lo = midnight(day)
         hi = min(midnight(day + timedelta(days=1)), now_ms)
         cursor = lo
@@ -71,9 +89,9 @@ def summary(state, now):
                 continue
             cursor = end  # overlapping records must not count twice
             week[index] += end - start
+            apps[app] += end - start
             if index != 6:
                 continue
-            apps[app] += end - start
             while start < end:
                 local = datetime.fromtimestamp(start / 1000)
                 elapsed = (local.minute * 60 + local.second) * 1000 + start % 1000
@@ -93,7 +111,18 @@ def summary(state, now):
                 if index == 6:
                     hours = [v + s * 1000 for v, s in zip(hours, values)]
 
+    def breakdown(apps, sites, total, title):
+        return {"title": title, "apps": ranked(apps), "sites": ranked(sites, True),
+                "total": total / 1000, "focused": sum(apps.values()) / 1000,
+                "web": sum(sites.values()) / 1000}
+
+    details = [breakdown(a, s, t, d.strftime("%a, %b %-d"))
+               for a, s, t, d in zip(app_days, web_days, week, days)]
+    details.append(breakdown(sum(app_days, Counter()), sum(web_days, Counter()),
+                             sum(week), "Last 7 days"))
     return {
+        "details": details,
+        "connected": (websites / ".connected").is_file(),
         "hour": now.hour,
         "hours": [v / 1000 for v in hours],
         "week": [{"day": day.strftime("%a"), "seconds": ms / 1000}
@@ -110,6 +139,9 @@ def summary(state, now):
 if __name__ == "__main__":
     state = Path(os.getenv("XDG_STATE_HOME") or Path.home() / ".local/state")
     try:
-        print(json.dumps(summary(state, datetime.now())))
+        report = summary(state, datetime.now())
+        config = Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config")
+        report["stayfocusd"] = stayfocusd(config)
+        print(json.dumps(report))
     except ValueError:
         print(json.dumps({"error": "Cannot read screen-time history"}))

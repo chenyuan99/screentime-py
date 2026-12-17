@@ -74,6 +74,9 @@ class ScreenTimeTest(unittest.TestCase):
         self.assertEqual([r["name"] for r in report["apps"]],
                          ['<img src="x">', "Editor", "Y"])
         self.assertEqual(report["focused"], 12)
+        self.assertEqual(len(report["details"][6]["apps"]), 4)
+        self.assertEqual(report["details"][7]["apps"][-1]["id"], "z")
+        self.assertEqual(report["details"][6]["apps"][0]["name"], '<img src="x">')
         qml = (Path(__file__).parents[1] / "widgets/ScreenTime.qml").read_text()
         self.assertIn("textFormat: Text.PlainText", qml)
         self.assertIn("text: entry.modelData.name", qml)

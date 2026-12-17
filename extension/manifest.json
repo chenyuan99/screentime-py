@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Screen Time · Website usage",
+  "version": "1.0.0",
+  "minimum_chrome_version": "120",
+  "description": "Add local, daily website totals to the Screen Time desktop widget.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxW6MHIBLlhKtMt23X2cY/fGXMgwXn2DdhY6GDKUEXCK80xPYjjMmtwZuZCLUapW584kV806iMXVSmpTsSXvuy6ckBmV7WlowdZR4ipfVOZBS3fsn2qEBTXLF6wx7t3AYVFaJp4HgA9edrzjaH6unuugxSnJ8JJj1lnfYTLQG7I3Hf79D6JLa/MoUrozDVnG/rnkaZJFLYFYGdqGuunz65GHCdvyGcuRlqdKhe8M9y0c8qIrrckBgK88YB3/G/bMj/4hg4VOlNuUgc14r+FTLBjm0x3148IBbSRnGf5fvsaVhbT5HJmLeYPtcVEEZZxw3CoeRmsjN/fgIq0862K5FHQIDAQAB",
+  "permissions": ["tabs", "idle", "alarms", "storage", "nativeMessaging"],
+  "incognito": "not_allowed",
+  "background": {"service_worker": "worker.js"},
+  "action": {"default_title": "Screen Time · Website usage"}
+}

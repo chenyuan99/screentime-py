@@ -60,10 +60,11 @@ Rectangle {
         x: 17; y: 12
         font.pixelSize: 16
         font.bold: true
-        text: "Screen Time"
+        text: "Screen Time  ›"
         color: card.accent
     }
     Row {
+        id: tabs
         anchors.right: parent.right
         anchors.rightMargin: 13
         y: 9
@@ -190,6 +191,58 @@ Rectangle {
                         height: parent.height; radius: 2
                         color: ["#b5a1fa", "#91cefa", "#85dbc7"][entry.index]
                     }
+                }
+            }
+        }
+    }
+
+    function openDetails() {
+        reader.running = true
+        popup.active = true
+    }
+
+    // Leave the three compact tab buttons independent.
+    MouseArea {
+        anchors.fill: parent
+        anchors.topMargin: 37
+        cursorShape: Qt.PointingHandCursor
+        onClicked: card.openDetails()
+    }
+    MouseArea {
+        width: tabs.x; height: 37
+        cursorShape: Qt.PointingHandCursor
+        onClicked: card.openDetails()
+    }
+    Loader {
+        id: popup
+        active: false
+        sourceComponent: PanelWindow {
+            id: overlay
+            screen: card.QsWindow.window ? card.QsWindow.window.screen : null
+            anchors { top: true; bottom: true; left: true; right: true }
+            exclusionMode: ExclusionMode.Ignore
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.namespace: "screentime-details"
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+            color: "#77090b14"
+            MouseArea {
+                anchors.fill: parent
+                onClicked: popup.active = false
+            }
+            ScreenTimeDetails {
+                id: details
+                anchors.centerIn: parent
+                width: Math.min(620, parent.width - 32)
+                height: Math.min(670, parent.height - 32)
+                report: card.ready ? card.report : null
+                day: card.page === 2 ? 7 : 6
+                focus: true
+                onDismiss: popup.active = false
+                onOpenStayFocusd: profile => {
+                    const url = "chrome-extension://laankejkbhbdhmipfmgcngdelahlfoji/options.html#/"
+                    Quickshell.execDetached(["google-chrome-stable", "--profile-directory=Default",
+                                            url + (profile ? "profile" : "")])
+                    popup.active = false
                 }
             }
         }

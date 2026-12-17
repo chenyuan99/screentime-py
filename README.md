@@ -8,6 +8,10 @@ A compact desktop widget for Omarchy and QuickShell. Switch between three views 
 
 <img src="widgets/preview.png" width="368" alt="Today, Apps and Week views with sample data">
 
+Click the title or body to open the full breakdown. Select Apps or Websites, pick a day or the last seven days, and search or scroll through every recorded entry. Press Esc or click outside to close. The compact tabs still work independently.
+
+<img src="widgets/breakdown.png" width="460" alt="Scrollable app breakdown with sample data">
+
 ## Run on Omarchy
 
 The widget reads local data from [Omarchy Screen Time](https://github.com/devmobasa/omarchy-screen-time), an MIT-licensed service. If you already have `community.screen-time` enabled, skip the install step. Enabling this plugin starts per-app tracking on your computer.
@@ -22,7 +26,19 @@ From the repository root, run the widget with QuickShell and Python 3.9 or newer
 qs -n -p "$PWD/widgets"
 ```
 
-To embed the widget in an existing QuickShell desktop, copy `widgets/ScreenTime.qml` and `widgets/screen_time.py` into the directory containing your `shell.qml`. Place `ScreenTime {}` in the desired layout. It has a natural size of 368 × 148. If embedded, you can skip the standalone launcher.
+To embed the widget in an existing QuickShell desktop, copy `widgets/ScreenTime.qml`, `widgets/ScreenTimeDetails.qml` and `widgets/screen_time.py` into the directory containing your `shell.qml`. Place `ScreenTime {}` in the desired layout. It has a natural size of 368 × 148. If embedded, you can skip the standalone launcher.
+
+## Optional website tracking in Google Chrome on Linux
+
+1. Run `python3 install_websites.py` from the project root. It installs a local Python helper, registers it for the bundled extension ID, and prints the extension directory.
+2. Go to `chrome://extensions`, enable Developer mode and click **Load unpacked**. Select the printed directory, normally `~/.config/screentime-py/extension`. See [Chrome’s instructions](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked).
+3. Focus a normal HTTP or HTTPS tab for a minute. Click the Screen Time widget and select **Websites**. The data begins when the extension is enabled. A redirection or tab switch closes the previous interval. An exclamation mark on the extension icon indicates the helper could not be reached.
+
+The extension uses tabs permission to identify the focused website. It removes paths, queries, credentials and ports before sending the hostname and interval to the local helper with [Chrome native messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging). It has no content scripts or remote service. Incognito and browser-internal pages are excluded. It pauses on loss of browser focus, lock or two minutes without input, and drops gaps longer than 65 seconds. Closing Chrome can lose the last partial interval.
+
+The helper saves only hostname totals in milliseconds per local day under `$XDG_STATE_HOME/screentime-py/websites/`. Hostnames include subdomains and may include internal network names. Website time overlaps browser time, so the two totals are separate. If StayFocusd is installed in the default Chrome profile, Dashboard and Profile shortcuts open its own pages. Its data and account are separate.
+
+To stop website collection, disable or remove **Screen Time · Website usage** on the extensions page. The saved totals stay on this computer. For updates run the installer again, then reload the extension in Chrome.
 
 ## What gets saved
 
@@ -39,7 +55,8 @@ To stop tracking, run `omarchy plugin disable community.screen-time`. This leave
 ```sh
 omarchy-shell community.screen-time status
 python3 widgets/screen_time.py
-python3 -m unittest -v test.test_widgets
+python3 -m unittest -v test.test_widgets test.test_websites
+node test/worker.test.js
 ```
 
 The first two commands print personal usage details locally. Keep their output private. The tests and preview use synthetic data.
