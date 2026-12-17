@@ -5,7 +5,7 @@ import unittest
 from collections import Counter
 from pathlib import Path
 
-from widgets.screen_time import ranked_sites
+from widgets.activity import ranked_sites
 from widgets.site_identity import chrome_icons, display_name, installed_apps
 
 
@@ -51,7 +51,10 @@ class SiteIdentityTest(unittest.TestCase):
             dbpath = Path(temp) / "Favicons"
             groups = {"example.org": ["www.example.org"], "bad": ["bad.example.org"]}
             self.assertEqual(chrome_icons(dbpath, groups), {})
-            png = (Path(__file__).parents[1] / "widgets/youtube-music.png").read_bytes()
+            # A transparent pixel, independent of any installed or bundled logo.
+            png = base64.b64decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk"
+                "+A8AAQUBAScY42YAAAAASUVORK5CYII=")
             db = sqlite3.connect(dbpath)
             db.executescript("""
                 CREATE TABLE icon_mapping (page_url TEXT, icon_id INTEGER);

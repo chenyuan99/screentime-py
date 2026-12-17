@@ -1,5 +1,0 @@
-click>=7.1.1
-attrs>=19.3.0
-toml>=0.10.0
-setuptools
-flake8

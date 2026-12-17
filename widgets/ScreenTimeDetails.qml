@@ -47,12 +47,11 @@ Rectangle {
     }
 
     function websiteIcon(host) {
-        if (host.toLowerCase() === "music.youtube.com") return Qt.resolvedUrl("youtube-music.png")
-        if (host === "youtube.com") return report?.youtubeIcon || iconFor("youtube")
         const cached = report?.websiteIcons?.[host]
         if (typeof cached === "string" && cached.startsWith("data:image/png;base64,")) return cached
         const installed = report?.webAppIcons?.[host]
         if (typeof installed === "string") return iconFor(installed)
+        if (host === "music.youtube.com") return iconFor("youtube-music")
         if (/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/i.test(host))
             return report?.youtubeIcon || iconFor("youtube")
         return ""
@@ -227,7 +226,7 @@ Rectangle {
                     Label {
                         anchors.centerIn: parent
                         visible: icon.status !== Image.Ready
-                        text: row.modelData.name.charAt(0).toUpperCase()
+                        text: row.isSite && row.modelData.id === "music.youtube.com" ? "♪" : row.modelData.name.charAt(0).toUpperCase()
                         font.bold: true; color: row.tint
                     }
                 }

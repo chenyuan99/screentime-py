@@ -4,7 +4,8 @@ import unittest
 from datetime import datetime
 from pathlib import Path
 
-from widgets.screen_time import allocate_day, midnight, summary
+from widgets.activity import allocate_day, build_report, midnight
+from widgets.screen_time import summary
 
 
 class CombinedTest(unittest.TestCase):
@@ -15,6 +16,18 @@ class CombinedTest(unittest.TestCase):
         self.assertEqual(sum(native.values()) + sum(assigned.values()), sum(apps.values()))
         self.assertTrue(all(ms > 0 for ms in [*native.values(), *assigned.values()]))
         return native, assigned
+
+    def test_report_with_in_memory_windows_events(self):
+        now = datetime(2026, 12, 7, 12)
+        start = midnight(now.date()) + 60000
+        rows = [(start, start + 15000, "chrome.exe"),
+                (start + 15000, start + 20000, "Editor")]
+        report = build_report(
+            now, lambda d: rows if d == now.date() else [],
+            lambda d: {"example.org": 13000} if d == now.date() else {})
+        self.assertEqual(report["weekly"], 20)
+        self.assertEqual([r["seconds"] for r in report["topActivity"]], [13, 5, 2])
+        self.assertTrue(report["details"][6]["title"].endswith(" 7"))
 
     def test_partial_chrome_and_aliases(self):
         native, assigned = self.allocate(
