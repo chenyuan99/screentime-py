@@ -84,6 +84,11 @@ class WebsiteTest(unittest.TestCase):
             self.assertEqual(struct.unpack("=I", result.stdout[:4])[0], len(result.stdout)-4)
             self.assertEqual(json.loads(result.stdout[4:]), {"ok": ok})
         self.assertTrue((self.folder / ".connected").exists())
+        subprocess.run([sys.executable, str(ROOT / "install_websites.py"), "--uninstall"], env=env,
+                       capture_output=True, check=True)
+        self.assertFalse(path.exists())
+        self.assertFalse(Path(manifest["path"]).exists())
+        self.assertTrue((self.folder / ".connected").exists())
 
 
 if __name__ == "__main__":

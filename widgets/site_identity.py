@@ -57,7 +57,7 @@ HOST_RE = re.compile(r"[a-z0-9-]+(?:\.[a-z0-9-]+)*")
 @lru_cache(maxsize=1)
 def brand_index():
     try:
-        return json.loads(Path(__file__).with_name("brand-names.json").read_text())
+        return json.loads(Path(__file__).with_name("brand-names.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
 
@@ -103,7 +103,7 @@ def installed_apps(directories):
                 if path.stat().st_size > 65536:
                     continue
                 values = {}
-                for line in path.read_text().splitlines():
+                for line in path.read_text(encoding="utf-8").splitlines():
                     if line.startswith("[") and line != "[Desktop Entry]":
                         break
                     k, _, value = line.partition("=")

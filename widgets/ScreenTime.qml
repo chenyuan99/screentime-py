@@ -30,7 +30,7 @@ Rectangle {
     IdleMonitor { id: idle; timeout: 120; respectInhibitors: false }
     Process {
         id: reader
-        command: ["python3", Quickshell.shellPath("screen_time.py")]
+        command: ["python3", "-B", Quickshell.shellPath("screen_time.py")]
         running: true
         stdout: StdioCollector {
             onStreamFinished: {
