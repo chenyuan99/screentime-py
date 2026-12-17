@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Install the Rust + GPUI card by default. Select the Python version with `--quickshell`.
+- Place the native card in an existing QuickShell column without running another tracker.
+
 ## 0.1.0
 
 First public release for Omarchy on Linux.

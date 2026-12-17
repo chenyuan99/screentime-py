@@ -14,6 +14,19 @@ const SUB: u32 = 0xb7bfd5;
 const COLORS: [u32; 6] = [0xbca5ff, 0x8bcaff, 0x79d6c2, 0xffb288, 0xf29cc0, 0x9faaff];
 const LILAC: u32 = 0xc6b7ff;
 
+#[derive(Clone, Copy, PartialEq)]
+pub enum Mode {
+    Dashboard,
+    Card,
+    Slot { top: u32, right: u32, scale: f32 },
+    Frames,
+}
+
+// The host supplies its logical zoom independently of Wayland output scaling.
+fn unit(value: f32) -> Rems {
+    rems(value / 16.)
+}
+
 fn row() -> Div {
     div().flex().items_center()
 }
@@ -22,8 +35,8 @@ fn col() -> Div {
 }
 fn text(s: impl Into<SharedString>, n: f32, color: u32) -> Div {
     div()
-        .text_size(px(n))
-        .line_height(px(n + 5.))
+        .text_size(unit(n))
+        .line_height(unit(n + 5.))
         .text_color(rgb(color))
         .child(s.into())
 }
@@ -47,15 +60,15 @@ fn duration(ms: i64, compact: bool) -> String {
 fn meter(ms: i64, total: i64, tint: u32, height: f32) -> Div {
     div()
         .w_full()
-        .h(px(height))
-        .rounded(px(4.))
+        .h(unit(height))
+        .rounded(unit(4.))
         .bg(rgb(TRACK))
         .child(
             div()
                 .h_full()
-                .rounded(px(4.))
+                .rounded(unit(4.))
                 .bg(rgb(tint))
-                .min_w(px(if ms > 0 { 2. } else { 0. }))
+                .min_w(unit(if ms > 0 { 2. } else { 0. }))
                 .w(relative(ms as f32 / total.max(1) as f32)),
         )
 }
@@ -68,6 +81,7 @@ struct View {
     page: usize,
     day: usize,
     compact: bool,
+    managed: bool,
     query: String,
     focus: FocusHandle,
     scroll: UniformListScrollHandle,
@@ -76,12 +90,13 @@ struct View {
 impl View {
     fn new(
         root: PathBuf,
-        compact: bool,
+        mode: Mode,
         day: usize,
-        bench: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        let compact = mode != Mode::Dashboard;
+        let bench = mode == Mode::Frames;
         let focus = cx.focus_handle();
         if !compact {
             window.focus(&focus, cx);
@@ -95,6 +110,7 @@ impl View {
             page: 0,
             day,
             compact,
+            managed: matches!(mode, Mode::Slot { .. }),
             query: String::new(),
             focus,
             scroll: UniformListScrollHandle::new(),
@@ -146,16 +162,16 @@ impl View {
 
     fn tabs(&self, labels: Vec<String>, selected: usize, cx: &mut Context<Self>) -> Div {
         let compact = self.compact;
-        row().gap(px(4.)).when(!compact, |r| r.w_full()).children(
+        row().gap(unit(4.)).when(!compact, |r| r.w_full()).children(
             labels.into_iter().enumerate().map(|(i, label)| {
                 let active = i == selected;
                 row()
                     .id(("tab", i))
                     .justify_center()
-                    .h(px(if compact { 27. } else { 33. }))
-                    .when(compact, |s| s.w(px(55.)))
+                    .h(unit(if compact { 27. } else { 33. }))
+                    .when(compact, |s| s.w(unit(55.)))
                     .when(!compact, |s| s.flex_1())
-                    .rounded(px(if compact { 14. } else { 10. }))
+                    .rounded(unit(if compact { 14. } else { 10. }))
                     .cursor_pointer()
                     .when(active, |s| s.bg(rgb(LILAC)))
                     .when(!active, |s| {
@@ -207,20 +223,20 @@ impl View {
             r.days[..7].iter().map(|d| d.day.clone()).collect()
         };
         col()
-            .gap(px(4.))
-            .child(row().gap(px(if hourly { 4. } else { 9. })).children(
+            .gap(unit(4.))
+            .child(row().gap(unit(if hourly { 4. } else { 9. })).children(
                 values.into_iter().enumerate().map(|(i, ms)| {
                     col()
                         .flex_1()
-                        .h(px(height))
+                        .h(unit(height))
                         .justify_end()
-                        .rounded(px(4.))
+                        .rounded(unit(4.))
                         .bg(rgb(0x373e54))
                         .child(
                             div()
                                 .w_full()
-                                .rounded(px(4.))
-                                .h(px(if ms == 0 {
+                                .rounded(unit(4.))
+                                .h(unit(if ms == 0 {
                                     0.
                                 } else {
                                     (height * ms as f32 / peak as f32).max(3.)
@@ -246,9 +262,8 @@ impl View {
         show(
             cx,
             self.root.clone(),
-            false,
+            Mode::Dashboard,
             if self.page == 2 { 7 } else { 6 },
-            false,
         );
     }
     fn card(&self, cx: &mut Context<Self>) -> Div {
@@ -264,10 +279,10 @@ impl View {
             let period = &data.days[if self.page == 2 { 7 } else { 6 }];
             if self.page == 1 {
                 body = body
-                    .gap(px(6.))
+                    .gap(unit(6.))
                     .children(period.activity.iter().take(3).enumerate().map(|(i, r)| {
                         col()
-                            .gap(px(3.))
+                            .gap(unit(3.))
                             .child(
                                 row()
                                     .justify_between()
@@ -281,7 +296,7 @@ impl View {
                     });
             } else {
                 body = body
-                    .gap(px(5.))
+                    .gap(unit(5.))
                     .child(
                         row()
                             .justify_between()
@@ -304,13 +319,15 @@ impl View {
         col()
             .size_full()
             .bg(rgb(CARD))
-            .on_mouse_down(MouseButton::Right, |_, window, _| window.remove_window())
-            .rounded(px(21.))
+            .when(!self.managed, |s| {
+                s.on_mouse_down(MouseButton::Right, |_, window, _| window.remove_window())
+            })
+            .rounded(unit(21.))
             .border_1()
             .border_color(rgb(0x414b5f))
-            .px(px(16.))
-            .pt(px(8.))
-            .pb(px(6.))
+            .px(unit(16.))
+            .pt(unit(8.))
+            .pb(unit(6.))
             .child(
                 row()
                     .justify_between()
@@ -620,9 +637,16 @@ impl Render for View {
             .into_any_element()
     }
 }
-fn show(cx: &mut App, root: PathBuf, compact: bool, day: usize, bench: bool) {
+fn show(cx: &mut App, root: PathBuf, mode: Mode, day: usize) {
+    let compact = mode != Mode::Dashboard;
+    let bench = mode == Mode::Frames;
+    let zoom = if let Mode::Slot { scale, .. } = mode {
+        scale
+    } else {
+        1.
+    };
     let dims = if compact {
-        size(px(368.), px(148.))
+        size(px((368. * zoom).ceil()), px((148. * zoom).round()))
     } else {
         size(px(620.), px(730.))
     };
@@ -644,17 +668,31 @@ fn show(cx: &mut App, root: PathBuf, compact: bool, day: usize, bench: bool) {
         // the normal inactive-window cap, retaining power and thermal limits.
         options.inactive_frame_interval = None;
         options.window_background = WindowBackgroundAppearance::Transparent;
+        let (anchor, margins, zone) = match mode {
+            Mode::Slot { top, right, .. } => (
+                Anchor::TOP | Anchor::RIGHT,
+                (px(top as f32), px(right as f32), px(0.), px(0.)),
+                Some(px(-1.)),
+            ),
+            _ => (
+                Anchor::TOP | Anchor::LEFT,
+                (px(54.), px(0.), px(0.), px(22.)),
+                None,
+            ),
+        };
         options.kind = WindowKind::LayerShell(LayerShellOptions {
             namespace: "screentime-gpui".into(),
             layer: if bench { Layer::Overlay } else { Layer::Bottom },
-            anchor: Anchor::TOP | Anchor::LEFT,
-            margin: Some((px(54.), px(0.), px(0.), px(22.))),
+            anchor,
+            margin: Some(margins),
+            exclusive_zone: zone,
             keyboard_interactivity: KeyboardInteractivity::None,
             ..Default::default()
         });
     }
     let task = cx.open_window(options, move |window, cx| {
-        cx.new(|cx| View::new(root, compact, day, bench, window, cx))
+        window.set_rem_size(px(16. * zoom));
+        cx.new(|cx| View::new(root, mode, day, window, cx))
     });
     cx.spawn(async move |cx| {
         if let Err(e) = task.await {
@@ -668,9 +706,7 @@ fn show(cx: &mut App, root: PathBuf, compact: bool, day: usize, bench: bool) {
     })
     .detach();
 }
-pub fn run(root: PathBuf, mode: Option<&str>) {
-    let compact = mode.is_some();
-    let bench = mode == Some("--frames");
+pub fn run(root: PathBuf, mode: Mode) {
     gpui_platform::application().run(move |cx: &mut App| {
         cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {
@@ -678,6 +714,6 @@ pub fn run(root: PathBuf, mode: Option<&str>) {
             }
         })
         .detach();
-        show(cx, root, compact, 6, bench);
+        show(cx, root, mode, 6);
     });
 }

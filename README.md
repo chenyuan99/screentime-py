@@ -4,19 +4,21 @@
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue)](CONTRIBUTING.md)
 
-See where your time goes. This QuickShell desktop widget ranks apps and websites together, counts Chrome time once and keeps your activity on your computer.
+See where your time goes. This Rust + GPUI desktop widget ranks apps and websites together, counts Chrome time once and keeps your activity on your computer.
 
 | Desktop widget | Click for a searchable breakdown |
 |:---:|:---:|
 | <img src="widgets/preview.png" width="320" alt="Today, Top and Week views with sample activity"> | <img src="widgets/breakdown.png" width="410" alt="Combined list with Blender, YouTube and Chrome time"> |
 
-**Today** shows active time by hour. **Top** ranks your three most used apps and sites today. **Week** covers seven calendar days. Click the title or body to pick a day, search by name or domain, or scroll through all activity. Hover over a website to see its domains. Press Esc or click outside to close.
+The screenshots show the QuickShell version using sample data. Both versions share the same history.
 
-**[Try the Rust + GPUI preview](native/README.md)** for a standalone native dashboard and an optional second card. It reads the same history. [Compare startup, memory and refresh times](native/README.md#local-benchmark).
+**Today** shows active time by hour. **Top** ranks your three most used apps and sites today. **Week** covers seven calendar days. Click the title or body to pick a day, search by name or domain, or scroll through all activity. In the native dashboard, type to search and use the arrow keys to move between days. Esc clears the search or closes the window.
+
+**[Rust + GPUI](native/README.md) is the default** on the main branch. The original QuickShell widget remains available with `--quickshell`. [Compare startup, memory and refresh times](native/README.md#local-benchmark).
 
 ## Install
 
-You need Omarchy 4 with its plugin commands, QuickShell (`qs`), Git and Python 3.10 or newer. No pip packages are needed to run the widget. **Windows support is planned.** Only the report calculations and related tests run on Windows today.
+Use Omarchy 4 with its plugin commands, Wayland layer-shell, a Vulkan driver, Git and Python 3.10 or newer for the installer. The native build requires current stable Rust with Cargo, C/C++ build tools, pkg-config and development files for SQLite, Wayland, xkbcommon and fontconfig. The first build takes several minutes. **Windows desktop support is planned.**
 
 The installer enables [Omarchy Screen Time](https://github.com/devmobasa/omarchy-screen-time) for local app tracking, installs the standalone widget for your user and opens it. Review the plugin prompt if it appears. Website tracking is optional and off by default.
 
@@ -27,9 +29,12 @@ python3 install.py
 ```
 
 - Use `python3 install.py --widget-only` to leave the tracker alone. Without a tracker, the charts stay empty.
-- Add `--no-start` to install without launching. To reopen after login, run `qs -d -n -p "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/screentime-py"`. The installer leaves startup settings alone.
-- To try the widget without installing it, run `qs -n -p "$PWD/widgets"` and press Ctrl+C to stop.
-- To embed the 368 × 148 card, copy the files in [the installer’s FILES list](install.py) **except shell.qml** beside your own shell.qml, then add `ScreenTime {}` to your layout. Skip the standalone installer.
+- Open **Screen Time (GPUI)** from the launcher for the full dashboard. Keep `~/.local/bin` on your session PATH.
+- Add `--no-start` to install without launching. Start the standalone card with `~/.local/bin/screentime-gpui --widget`. The installer leaves startup settings alone.
+- For a card managed by an existing desktop column, follow the [QuickShell integration guide](native/README.md#place-the-native-card-in-a-quickshell-column). The host handles startup and placement.
+- Prefer the Python and QuickShell version? Run `python3 install.py --quickshell`. It requires `qs` and skips the Rust build. To try it directly from the checkout, run `qs -n -p "$PWD/widgets"`.
+
+When migrating, stop the old standalone card or replace the embedded `ScreenTime {}` in your layout. Your existing app tracker, website helper and history work with either version.
 
 ## Add websites in Google Chrome on Linux
 
@@ -45,15 +50,17 @@ If Chrome has 60 minutes of focus and YouTube accounts for 40 minutes, the list 
 
 The desktop sets the total. The extension stores daily hostname totals, so the split is an estimate. The report first matches standalone Chrome web apps by hostname. It then scales any excess site time to fit that day's remaining Chrome time. The weekly view adds the seven daily results. Local dates follow your system time zone.
 
-The widget groups bare and www domains, combines common YouTube aliases and keeps YT Music separate. It uses offline brand names, installed web apps and icons cached in Chrome’s Default profile. Missing icons fall back to a letter or music note. StayFocusd shortcuts appear when the extension is detected in that profile. The widget does not import StayFocusd data.
+The widget groups bare and www domains, combines common YouTube aliases and keeps YT Music separate. It uses offline brand names and icons cached in Chrome’s Default profile. Missing icons fall back to a letter or music note. In QuickShell, StayFocusd shortcuts appear when the extension is detected in that profile. The widget does not import StayFocusd data.
 
 ## Update or remove
 
-Run `git pull --ff-only` and repeat the installation commands you used. Reload the optional extension in Chrome after updating it. For a standalone installation, stop the widget before removing it.
+Close the dashboard and right-click the standalone GPUI card to dismiss it. For a host-managed card, stop the host before updating or remove its slot before uninstalling. Run `git pull --ff-only` and repeat your install command to update. Reload the optional extension in Chrome after updating it.
+
+To remove the native widget, run `python3 install.py --uninstall`. For the older standalone QuickShell version, use these commands instead.
 
 ```sh
 qs kill -p "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/screentime-py"
-python3 install.py --uninstall
+python3 install.py --quickshell --uninstall
 ```
 
 **Removing the widget leaves tracking and history in place.** To stop app collection, run `omarchy plugin disable community.screen-time`. To remove the plugin entirely, use `omarchy plugin remove community.screen-time`. This affects other widgets that share it. For websites, remove **Screen Time · Website usage** from Chrome first, then run `python3 install_websites.py --uninstall`. See [deleting saved data](PRIVACY.md#delete-saved-data).

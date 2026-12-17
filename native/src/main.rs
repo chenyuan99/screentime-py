@@ -39,11 +39,40 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
         #[cfg(feature = "desktop")]
-        [] | ["--widget"] => ui::run(state, args.first().map(String::as_str)),
+        [] => ui::run(state, ui::Mode::Dashboard),
         #[cfg(feature = "desktop")]
-        ["--frames"] if state.join(".synthetic").is_file() => ui::run(state, Some("--frames")),
+        ["--widget"] | ["--widget", "--slot", _, _, _] => {
+            let mode = if let [_, _, top, right, scale] = args.as_slice() {
+                let scale = scale.parse::<f32>()?;
+                let top = top.parse::<u32>()?;
+                let right = right.parse::<u32>()?;
+                if !(0.1..=2.).contains(&scale) || top > 65535 || right > 65535 {
+                    return Err("Invalid widget position or scale".into());
+                }
+                ui::Mode::Slot { top, right, scale }
+            } else {
+                ui::Mode::Card
+            };
+            let runtime = PathBuf::from(
+                env::var_os("XDG_RUNTIME_DIR").ok_or("Missing Wayland runtime directory")?,
+            );
+            let lock = std::fs::File::options()
+                .create(true)
+                .write(true)
+                .truncate(false)
+                .open(runtime.join("screentime-gpui.lock"))?;
+            match lock.try_lock() {
+                Ok(()) => ui::run(state, mode),
+                Err(std::fs::TryLockError::WouldBlock) => {
+                    eprintln!("Screen Time card is already running")
+                }
+                Err(e) => return Err(e.into()),
+            }
+        }
+        #[cfg(feature = "desktop")]
+        ["--frames"] if state.join(".synthetic").is_file() => ui::run(state, ui::Mode::Frames),
         ["--help"] | ["-h"] => println!(
-            "screen-time [--widget | --report [epoch_ms] | --bench epoch_ms iterations]\nDefault: open the dashboard. --report prints private activity as JSON."
+            "screen-time [--widget [--slot TOP RIGHT SCALE] | --report [epoch_ms] | --bench epoch_ms iterations]\nDefault: open the dashboard. --report prints private activity as JSON."
         ),
         _ => return Err("Invalid arguments or desktop feature disabled. Try --help".into()),
     }

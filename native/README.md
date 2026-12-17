@@ -1,8 +1,8 @@
-# Screen Time · Rust + GPUI preview
+# Screen Time · Rust + GPUI
 
-An optional native Wayland dashboard and desktop card for Omarchy. The Python and QuickShell widget remains the default. Both read the same local history, so you can compare them without running another tracker or importing any data.
+The native Wayland dashboard and card are the default on Omarchy. The Python and QuickShell implementation remains available and uses the same local history.
 
-## Try the preview
+## Build and run
 
 Use a recent stable Rust toolchain, a C/C++ build environment, pkg-config, SQLite, Wayland, xkbcommon, fontconfig and a working Vulkan driver. The desktop card also needs a compositor with the Wayland layer-shell protocol. This build targets Omarchy on Linux. Windows desktop support is still planned.
 
@@ -16,7 +16,39 @@ cargo build --locked --release
 - **Dashboard** — Click a day or **7 days**. Type to filter by label, app ID or domain. Use the arrow keys to change days. Esc clears the filter or closes the window.
 - **Desktop card** — Run `./target/release/screen-time --widget`. A 368 × 148 card opens on the upper left behind normal windows. Select Today, Top or Week. Click the heading or body to open the dashboard. Right-click the card to dismiss it.
 - **Launcher** — Run `bash install.sh` to install **Screen Time (GPUI)** for your user. Ensure `~/.local/bin` is on your session PATH. This leaves desktop autostart, tracking and QuickShell settings alone.
-- **Remove** — Close the app, then remove `~/.local/bin/screentime-gpui`, `applications/screentime-gpui.desktop` and `icons/hicolor/scalable/apps/screentime-gpui.svg`. The last two paths are relative to `$XDG_DATA_HOME` (normally `~/.local/share`). No history is removed.
+- **Remove** — Close the app and run `python3 ../install.py --uninstall`. This keeps the tracker and saved history.
+
+## Place the native card in a QuickShell column
+
+From the repository root run `python3 install.py --no-start --widget-only` if the tracker is already enabled. Close any standalone card and copy [ScreenTimeSlot.qml](ScreenTimeSlot.qml) next to your host’s `shell.qml`. The following example assumes a top-right, bottom-layer PanelWindow named `root` with exclusion mode Ignore. Its column starts at the top, scales from its top-right corner and uses `root.zoom` (use 1 if unscaled).
+
+Replace the old ScreenTime item in that column with this slot.
+
+```qml
+ScreenTimeSlot {
+    id: nativeTime
+    topMargin: root.margins.top
+    rightMargin: root.margins.right
+    zoom: root.zoom
+}
+```
+
+The native surface occupies the reserved 368 × 148 area. Exclude that rectangle from the host PanelWindow’s input mask so clicks reach GPUI. If your panel already has a mask, merge the subtraction into it.
+
+```qml
+mask: Region {
+    width: root.width
+    height: root.height
+    Region {
+        intersection: Intersection.Subtract
+        y: nativeTime.offsetY
+        width: root.width
+        height: Math.round(nativeTime.height * root.zoom)
+    }
+}
+```
+
+Restart the host. It launches and stops the card with its own process using `setpriv` from util-linux. The slot supplies the top and right offsets in logical pixels and the scale to `--widget --slot TOP RIGHT SCALE`. Layout changes restart the native card. Right-click dismissal is disabled for a managed card. Only one native card runs per user. Do not add a second startup command.
 
 ## Data and limits
 

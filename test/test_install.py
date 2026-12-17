@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from install import FILES, PLUGIN, SOURCE, ensure_tracker, install, uninstall
+from install import FILES, PLUGIN, SOURCE, ensure_tracker, install, main, uninstall
 
 
 class InstallTest(unittest.TestCase):
@@ -11,6 +11,34 @@ class InstallTest(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.target = Path(temp.name) / "quickshell/screentime-py"
+
+    @patch("install.os.umask")
+    @patch("install.install")
+    @patch("install.install_native")
+    def test_native_default_and_explicit_quickshell(self, native, legacy, umask):
+        main(["--widget-only", "--no-start"])
+        native.assert_called_once_with(tracker=False, start=False)
+        legacy.assert_not_called()
+        main(["--widget-only", "--no-start", "--quickshell"])
+        legacy.assert_called_once()
+        self.assertEqual(native.call_count, 1)
+
+    @patch("install.os.umask")
+    def test_native_removal_needs_marker(self, umask):
+        paths = [self.target.parent / f for f in ("binary", "desktop", "icon", "marker")]
+        paths[0].parent.mkdir()
+        paths[0].write_text("unmanaged")
+        with patch("install.native_paths", return_value=paths):
+            with self.assertRaises(SystemExit):
+                main(["--uninstall"])
+            self.assertTrue(paths[0].exists())
+            for path in paths:
+                path.touch()
+            other = paths[0].parent / "history"
+            other.touch()
+            main(["--uninstall"])
+            self.assertFalse(any(p.exists() for p in paths))
+            self.assertTrue(other.exists())
 
     def test_widget_only_update_and_uninstall(self):
         with patch("install.subprocess.run") as run, patch("install.ensure_tracker") as tracker:

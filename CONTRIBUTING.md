@@ -4,7 +4,7 @@ Use synthetic app IDs and example domains in tests, issues and screenshots. Avoi
 
 ## Run the checks
 
-The runtime uses the Python standard library. From the repository root on Linux, run the Python tests and the Chrome worker integration test with Node.js.
+The default desktop uses Rust and GPUI. See [native checks and benchmark instructions](native/README.md#reproduce). The QuickShell version uses the Python standard library. From the repository root on Linux, run the Python tests and the Chrome worker integration test with Node.js.
 
 ```sh
 python3 -m unittest discover -s test
@@ -15,7 +15,7 @@ CI also supports `python -m pytest -q` with pytest installed. The tests use temp
 
 ## Windows roadmap
 
-The first release supports Omarchy on Linux. The portable [report engine](widgets/activity.py) accepts a local time and two provider functions.
+The first release supports Omarchy on Linux. The native engine lives in [native/src/lib.rs](native/src/lib.rs). The portable Python [report engine](widgets/activity.py) accepts a local time and two provider functions.
 
 - `read_spans(date)` returns (start epoch ms, end epoch ms, app ID) tuples for sessions started on a local date. The engine requests one extra day to handle midnight.
 - `read_sites(date)` returns a mapping from hostname to focused milliseconds for that date. Return an empty mapping when browser tracking is disabled.
