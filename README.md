@@ -26,9 +26,17 @@ From the repository root, run the widget with QuickShell and Python 3.9 or newer
 qs -n -p "$PWD/widgets"
 ```
 
-To embed the widget in an existing QuickShell desktop, copy `widgets/ScreenTime.qml`, `widgets/ScreenTimeDetails.qml`, `widgets/screen_time.py` and `widgets/youtube-music.png` into the directory containing your `shell.qml`. Place `ScreenTime {}` in the desired layout. It has a natural size of 368 × 148. If embedded, you can skip the standalone launcher.
+To embed the widget in an existing QuickShell desktop, copy `widgets/ScreenTime.qml`, `widgets/ScreenTimeDetails.qml`, `widgets/screen_time.py`, `widgets/site_identity.py`, `widgets/brand-names.json` and `widgets/youtube-music.png` into the directory containing your `shell.qml`. Place `ScreenTime {}` in the desired layout. It has a natural size of 368 × 148. If embedded, you can skip the standalone launcher.
 
-The Websites view groups desktop, mobile, short and embedded YouTube links under **YouTube**. **YT Music** has its own time and [icon](https://music.youtube.com/img/favicon_96.png). Search by app name or original hostname. The grouping leaves the saved per-host data unchanged.
+## Website names and icons
+
+Every site gets an automatic label. Hover over a row to see its original hostnames or search by hostname or label. Common products like Gmail and Google Maps have distinct names. The widget also checks installed web apps and a local index of brand spellings. It turns unfamiliar domains into readable labels and keeps IP addresses and internationalized domains identifiable.
+
+For the sites in the last seven days, the widget looks up small PNGs in the default Google Chrome profile's local `Favicons` database. It opens the cache read-only, selects only images for tracked hosts and passes them to QuickShell in memory. It does not open Chrome’s History database or contact a favicon service. Missing icons fall back to installed web-app icons and then initials. If the cache is busy or unavailable, a later refresh retries automatically.
+
+The report combines `www` and bare domains while keeping product subdomains distinct. It groups desktop, mobile, short and embedded YouTube links under **YouTube**. **YT Music** has its own time and [icon](https://music.youtube.com/img/favicon_96.png). Search by app name or original hostname. The grouping leaves the saved per-host data unchanged.
+
+The offline spelling index is derived from [Simple Icons metadata](https://github.com/simple-icons/simple-icons/blob/develop/data/simple-icons.json) ([CC0](https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md)). To rebuild it, run `python3 tools/update_brands.py /path/to/simple-icons.json`.
 
 ## Optional website tracking in Google Chrome on Linux
 
@@ -57,7 +65,7 @@ To stop tracking, run `omarchy plugin disable community.screen-time`. This leave
 ```sh
 omarchy-shell community.screen-time status
 python3 widgets/screen_time.py
-python3 -m unittest -v test.test_widgets test.test_websites
+python3 -m unittest -v test.test_widgets test.test_websites test.test_site_identity
 node test/worker.test.js
 ```
 

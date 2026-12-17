@@ -50,8 +50,10 @@ class WebsiteTest(unittest.TestCase):
             self.assertIn("youtu.be", video["domains"])
             self.assertEqual((music["name"], music["id"]), ("YT Music", "music.youtube.com"))
             self.assertEqual(music["seconds"], 8)
-            self.assertEqual(other["name"], "notyoutube.com")
-            self.assertEqual(spoof["name"], "youtube.com.example.org")
+            self.assertEqual(other["id"], "notyoutube.com")
+            self.assertNotEqual(other["name"], "YouTube")
+            self.assertEqual(spoof["id"], "youtube.com.example.org")
+            self.assertNotEqual(spoof["name"], "YouTube")
             self.assertAlmostEqual(sum(r["seconds"] for r in period["sites"]), period["web"])
         self.assertEqual(json.loads(path.read_text()), original)
 

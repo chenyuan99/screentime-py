@@ -48,8 +48,14 @@ Rectangle {
 
     function websiteIcon(host) {
         if (host.toLowerCase() === "music.youtube.com") return Qt.resolvedUrl("youtube-music.png")
-        if (!/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/i.test(host)) return ""
-        return report?.youtubeIcon || iconFor("youtube")
+        if (host === "youtube.com") return report?.youtubeIcon || iconFor("youtube")
+        const cached = report?.websiteIcons?.[host]
+        if (typeof cached === "string" && cached.startsWith("data:image/png;base64,")) return cached
+        const installed = report?.webAppIcons?.[host]
+        if (typeof installed === "string") return iconFor(installed)
+        if (/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/i.test(host))
+            return report?.youtubeIcon || iconFor("youtube")
+        return ""
     }
 
     component Label: Text {
@@ -211,6 +217,7 @@ Rectangle {
                 readonly property real share: panel.total ? modelData.seconds / panel.total : 0
                 readonly property int rank: list.query ? panel.entries.indexOf(modelData) : index
                 readonly property color tint: rank >= 0 && rank < 6 ? panel.paletteColors[rank] : "#8995b1"
+                HoverHandler { id: pointer; enabled: panel.sites }
                 width: list.width - 12
                 height: 51
                 Rectangle {
@@ -232,9 +239,18 @@ Rectangle {
                     }
                 }
                 Label {
-                    x: 46; y: 4; width: parent.width - 145
+                    id: appName
+                    x: 46; y: 4; width: Math.min(implicitWidth, parent.width - 145)
                     text: row.modelData.name
                     font.bold: true
+                }
+                Label {
+                    x: appName.x + appName.width + 10; y: 6
+                    width: Math.max(0, parent.width - x - 92)
+                    visible: panel.sites && pointer.hovered
+                    color: panel.muted
+                    font.pixelSize: 12
+                    text: (row.modelData.domains || [row.modelData.id]).join(", ")
                 }
                 Label {
                     anchors.right: parent.right; y: 4

@@ -7,6 +7,11 @@ from collections import Counter
 from datetime import datetime, time, timedelta
 from pathlib import Path
 
+if __package__:
+    from .site_identity import chrome_icons, display_name, installed_apps
+else:
+    from site_identity import chrome_icons, display_name, installed_apps
+
 
 def read_json(path):
     try:
@@ -65,7 +70,7 @@ SITE_APPS = {
 }
 
 
-def ranked_sites(counts):
+def ranked_sites(counts, installed=None):
     totals = counts.copy()
     rows = []
     for host, (name, aliases) in SITE_APPS.items():
@@ -73,8 +78,14 @@ def ranked_sites(counts):
         if domains:
             ms = sum(totals.pop(key) for key in domains)
             rows.append({"id": host, "name": name, "domains": domains, "seconds": ms / 1000})
-    rows.extend({"id": host, "name": host, "seconds": ms / 1000}
-                for host, ms in totals.items())
+    groups = {}
+    for host in totals:
+        key = host.removeprefix("www.") if host.count(".") >= 2 else host
+        groups.setdefault(key, []).append(host)
+    for key, domains in groups.items():
+        ms = sum(totals[d] for d in domains)
+        rows.append({"id": key, "name": display_name(key, installed or {}),
+                     "domains": domains, "seconds": ms / 1000})
     return sorted(rows, key=lambda row: row["seconds"], reverse=True)
 
 
@@ -84,7 +95,7 @@ def stayfocusd(config):
     return bool(shutil.which("google-chrome-stable") and any(directory.glob("*/options.html")))
 
 
-def summary(state, now):
+def summary(state, now, installed=None):
     directory = state / "omarchy" / "screen-time"
     days = [now.date() - timedelta(days=i) for i in range(6, -1, -1)]
     hours = [0] * 24
@@ -133,7 +144,7 @@ def summary(state, now):
                     hours = [v + s * 1000 for v, s in zip(hours, values)]
 
     def breakdown(apps, sites, total, title):
-        return {"title": title, "apps": ranked(apps), "sites": ranked_sites(sites),
+        return {"title": title, "apps": ranked(apps), "sites": ranked_sites(sites, installed),
                 "total": total / 1000, "focused": sum(apps.values()) / 1000,
                 "web": sum(sites.values()) / 1000}
 
@@ -160,8 +171,15 @@ def summary(state, now):
 if __name__ == "__main__":
     state = Path(os.getenv("XDG_STATE_HOME") or Path.home() / ".local/state")
     try:
-        report = summary(state, datetime.now())
         config = Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config")
+        data = Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share")
+        installed = installed_apps([Path("/usr/share/omarchy/applications"), data / "applications"])
+        report = summary(state, datetime.now(), installed)
+        groups = {row["id"]: row["domains"] for row in report["details"][7]["sites"]
+                  if row["id"] not in SITE_APPS}
+        report["websiteIcons"] = chrome_icons(config / "google-chrome/Default/Favicons", groups)
+        report["webAppIcons"] = {key: installed[key]["icon"] for key in groups
+                                 if key in installed and installed[key]["icon"]}
         report["stayfocusd"] = stayfocusd(config)
         # Prefer the standard red play mark over a recolored theme icon.
         for size in ("256x256", "48x48"):
