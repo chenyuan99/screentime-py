@@ -6,16 +6,17 @@ Rectangle {
     id: panel
     required property var report
     property int day: 6
-    property bool sites: false
     signal dismiss()
     signal openStayFocusd(bool profile)
 
     readonly property var current: report?.details?.[day] ?? null
-    readonly property var entries: current ? (sites ? current.sites : current.apps) : []
-    readonly property real total: current ? (sites ? current.web : current.total) : 0
+    readonly property var entries: current?.activity ?? []
+    readonly property int siteCount: entries.filter(e => e.kind === "site").length
+    readonly property int appCount: entries.length - siteCount
+    readonly property real total: current?.total ?? 0
     readonly property real earlier: current ? Math.max(0, current.total - current.focused) : 0
     readonly property color muted: "#b7bfd5"
-    readonly property color accent: sites ? "#89dfce" : "#c6b7ff"
+    readonly property color accent: "#c6b7ff"
     readonly property bool narrow: width < 500
     readonly property int margin: narrow ? 15 : 24
     readonly property var paletteColors: ["#bca5ff", "#8bcaff", "#79d6c2", "#ffb288", "#f29cc0", "#9faaff"]
@@ -25,7 +26,6 @@ Rectangle {
     clip: true
     Keys.onEscapePressed: dismiss()
     onDayChanged: list.positionViewAtBeginning()
-    onSitesChanged: { search.clear(); list.positionViewAtBeginning() }
 
     function duration(t) {
         const hours = Math.floor(t / 3600), mins = Math.floor(t / 60) % 60
@@ -108,22 +108,11 @@ Rectangle {
             font.pixelSize: panel.narrow ? 18 : 22
             font.bold: true
         }
-        Row {
+        Chip {
             anchors.right: parent.right
-            spacing: 6
-            Chip {
-                width: panel.narrow ? 47 : 70; title: "Apps"; chosen: !panel.sites
-                onClicked: panel.sites = false
-            }
-            Chip {
-                width: panel.narrow ? 66 : 88; title: "Websites"; chosen: panel.sites
-                onClicked: panel.sites = true
-            }
-            Chip {
-                width: 32; title: "✕"
-                Accessible.name: "Close"
-                onClicked: panel.dismiss()
-            }
+            width: 32; title: "✕"
+            Accessible.name: "Close"
+            onClicked: panel.dismiss()
         }
         Row {
             y: 51; spacing: 4
@@ -155,7 +144,8 @@ Rectangle {
         }
         Label {
             y: 132; anchors.right: parent.right
-            text: panel.entries.length + (panel.sites ? " websites" : " apps")
+            text: panel.appCount + (panel.appCount === 1 ? " app" : " apps")
+                + " · " + panel.siteCount + (panel.siteCount === 1 ? " website" : " websites")
             color: panel.muted
         }
         Rectangle {
@@ -180,14 +170,16 @@ Rectangle {
         Label {
             y: 185; width: parent.width
             font.pixelSize: 12; color: panel.muted
-            text: panel.sites ? "Website time is separate from the app total."
-                : panel.earlier > 0.01 ? panel.duration(panel.earlier) + " before per-app tracking began"
-                : "Ranked by time in focus"
+            text: panel.earlier > 0.01 ? panel.duration(panel.earlier) + " before per-app tracking began"
+                : panel.siteCount && panel.entries.some(e => e.id === "google-chrome") ? "“Chrome · Other” covers time without a matching site."
+                : panel.siteCount ? "Website time counts once toward your total."
+                : panel.current?.web ? "Waiting for matching Chrome activity"
+                : panel.report?.connected ? "Ranked by time in focus" : "Enable the Chrome extension to include websites."
         }
         TextField {
             id: search
             y: 216; width: parent.width; height: 36
-            placeholderText: panel.sites ? "Search websites" : "Search apps"
+            placeholderText: "Search apps and websites"
             leftPadding: 12; color: "#ffffff"; placeholderTextColor: panel.muted
             font.pixelSize: 14
             background: Rectangle {
@@ -217,7 +209,8 @@ Rectangle {
                 readonly property real share: panel.total ? modelData.seconds / panel.total : 0
                 readonly property int rank: list.query ? panel.entries.indexOf(modelData) : index
                 readonly property color tint: rank >= 0 && rank < 6 ? panel.paletteColors[rank] : "#8995b1"
-                HoverHandler { id: pointer; enabled: panel.sites }
+                readonly property bool isSite: modelData.kind === "site"
+                HoverHandler { id: pointer; enabled: row.isSite }
                 width: list.width - 12
                 height: 51
                 Rectangle {
@@ -229,7 +222,7 @@ Rectangle {
                         anchors.margins: 3
                         sourceSize.width: 32; sourceSize.height: 32
                         fillMode: Image.PreserveAspectFit
-                        source: panel.sites ? panel.websiteIcon(row.modelData.id) : panel.iconFor(row.modelData.id)
+                        source: row.isSite ? panel.websiteIcon(row.modelData.id) : panel.iconFor(row.modelData.id)
                     }
                     Label {
                         anchors.centerIn: parent
@@ -247,7 +240,7 @@ Rectangle {
                 Label {
                     x: appName.x + appName.width + 10; y: 6
                     width: Math.max(0, parent.width - x - 92)
-                    visible: panel.sites && pointer.hovered
+                    visible: row.isSite && pointer.hovered
                     color: panel.muted
                     font.pixelSize: 12
                     text: (row.modelData.domains || [row.modelData.id]).join(", ")
@@ -279,8 +272,7 @@ Rectangle {
             wrapMode: Text.WordWrap; maximumLineCount: 3
             color: panel.muted
             text: list.query ? "No matches" : !panel.report ? "Screen time unavailable"
-                : panel.sites && !panel.report.connected ? "Enable the Screen Time extension in Chrome to see websites."
-                : panel.sites ? "No websites recorded for this period" : "No apps recorded for this period"
+                : "No activity recorded for this period"
         }
         Item {
             id: footer

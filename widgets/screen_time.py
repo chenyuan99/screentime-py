@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import shutil
 from collections import Counter
 from datetime import datetime, time, timedelta
@@ -70,23 +71,67 @@ SITE_APPS = {
 }
 
 
+SITE_ALIASES = {alias: host for host, (_, aliases) in SITE_APPS.items() for alias in aliases}
+CHROME_IDS = {"google-chrome", "google-chrome-stable", "com.google.chrome", "chrome"}
+WEB_APP = re.compile(r"chrome-([a-z0-9.-]+)__.*-(?:default|profile[ _]\d+)")
+
+
+def site_key(host):
+    if host in SITE_ALIASES:
+        return SITE_ALIASES[host]
+    return host.removeprefix("www.") if host.count(".") >= 2 else host
+
+
 def ranked_sites(counts, installed=None):
-    totals = counts.copy()
-    rows = []
-    for host, (name, aliases) in SITE_APPS.items():
-        domains = [key for key in (host, *aliases) if key in totals]
-        if domains:
-            ms = sum(totals.pop(key) for key in domains)
-            rows.append({"id": host, "name": name, "domains": domains, "seconds": ms / 1000})
     groups = {}
-    for host in totals:
-        key = host.removeprefix("www.") if host.count(".") >= 2 else host
-        groups.setdefault(key, []).append(host)
+    for host in counts:
+        groups.setdefault(site_key(host), []).append(host)
+    rows = []
     for key, domains in groups.items():
-        ms = sum(totals[d] for d in domains)
-        rows.append({"id": key, "name": display_name(key, installed or {}),
-                     "domains": domains, "seconds": ms / 1000})
+        ms = sum(counts[d] for d in domains)
+        name = SITE_APPS[key][0] if key in SITE_APPS else display_name(key, installed or {})
+        rows.append({"id": key, "name": name, "domains": domains, "seconds": ms / 1000})
     return sorted(rows, key=lambda row: row["seconds"], reverse=True)
+
+
+def allocate_day(apps, sites):
+    """Replace Chrome time with site rows, preserving the desktop total in ms."""
+    remaining = Counter()
+    for host, ms in sites.items():
+        remaining[site_key(host)] += ms
+    native, assigned = Counter(), Counter()
+    chrome = 0
+    for app, ms in apps.items():
+        key = app.lower().removesuffix(".desktop")
+        if key in CHROME_IDS:
+            chrome += ms
+            continue
+        # Chrome --app windows can be timed by both trackers. Count the
+        # desktop span once and only offset the corresponding site's timer.
+        match = WEB_APP.fullmatch(key)
+        if match and (host := site_key(match[1])) in remaining:
+            assigned[host] += ms
+            remaining[host] = max(0, remaining[host] - ms)
+        else:
+            native[app] += ms
+
+    requested = sum(remaining.values())
+    if requested <= chrome:
+        assigned.update(remaining)
+        if chrome > requested:
+            native["google-chrome"] = chrome - requested
+    elif chrome:
+        # Only daily domain totals are available. Scale to the browser
+        # budget, distributing leftover milliseconds by largest remainder.
+        fractions = {}
+        spare = chrome
+        for host, ms in remaining.items():
+            share, fractions[host] = divmod(ms * chrome, requested)
+            assigned[host] += share
+            spare -= share
+        for host in sorted(fractions, key=fractions.get, reverse=True)[:spare]:
+            assigned[host] += 1
+    return native, +assigned
 
 
 def stayfocusd(config):
@@ -143,17 +188,30 @@ def summary(state, now, installed=None):
                 if index == 6:
                     hours = [v + s * 1000 for v, s in zip(hours, values)]
 
-    def breakdown(apps, sites, total, title):
-        return {"title": title, "apps": ranked(apps), "sites": ranked_sites(sites, installed),
+    def breakdown(apps, sites, native, assigned, total, title):
+        site_rows = ranked_sites(sites, installed)
+        activity = [dict(row, kind="app") for row in ranked(native)]
+        for row in activity:
+            if row["id"] == "google-chrome":
+                row["name"] = "Chrome · Other" if assigned else "Google Chrome"
+        activity.extend(dict(row, kind="site", seconds=assigned[row["id"]] / 1000)
+                        for row in site_rows if assigned[row["id"]])
+        activity.sort(key=lambda row: row["seconds"], reverse=True)
+        return {"title": title, "apps": ranked(apps), "sites": site_rows, "activity": activity,
                 "total": total / 1000, "focused": sum(apps.values()) / 1000,
                 "web": sum(sites.values()) / 1000}
 
-    details = [breakdown(a, s, t, d.strftime("%a, %b %-d"))
-               for a, s, t, d in zip(app_days, web_days, week, days)]
+    # Reconcile first so yesterday's excess cannot take time from today.
+    daily = [allocate_day(a, s) for a, s in zip(app_days, web_days)]
+    details = [breakdown(a, s, native, assigned, t, d.strftime("%a, %b %-d"))
+               for a, s, (native, assigned), t, d in zip(app_days, web_days, daily, week, days)]
+    native_days, site_days = zip(*daily)
     details.append(breakdown(sum(app_days, Counter()), sum(web_days, Counter()),
+                             sum(native_days, Counter()), sum(site_days, Counter()),
                              sum(week), "Last 7 days"))
     return {
         "details": details,
+        "topActivity": details[6]["activity"][:3],
         "connected": (websites / ".connected").is_file(),
         "hour": now.hour,
         "hours": [v / 1000 for v in hours],

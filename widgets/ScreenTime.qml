@@ -70,7 +70,7 @@ Rectangle {
         y: 9
         spacing: 3
         Repeater {
-            model: ["Today", "Apps", "Week"]
+            model: ["Today", "Top", "Week"]
             Rectangle {
                 id: tab
                 required property int index
@@ -163,12 +163,12 @@ Rectangle {
         x: 17; y: 44
         spacing: 5
         Label {
-            visible: card.ready && !card.report.apps.length
+            visible: card.ready && !card.report.topActivity.length
             color: card.muted
-            text: "Waiting for the first focused app"
+            text: "Waiting for activity"
         }
         Repeater {
-            model: card.ready ? card.report.apps : []
+            model: card.ready ? card.report.topActivity : []
             Item {
                 id: entry
                 required property var modelData
@@ -187,7 +187,7 @@ Rectangle {
                     y: 21; width: parent.width; height: 4; radius: 2
                     color: "#373e54"
                     Rectangle {
-                        width: card.ready ? Math.max(3, parent.width * entry.modelData.seconds / Math.max(1, card.report.focused)) : 0
+                        width: card.ready ? Math.max(3, parent.width * entry.modelData.seconds / Math.max(1, card.report.today)) : 0
                         height: parent.height; radius: 2
                         color: ["#b5a1fa", "#91cefa", "#85dbc7"][entry.index]
                     }
