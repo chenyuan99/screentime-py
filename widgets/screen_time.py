@@ -142,6 +142,12 @@ if __name__ == "__main__":
         report = summary(state, datetime.now())
         config = Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config")
         report["stayfocusd"] = stayfocusd(config)
+        # Prefer the standard red play mark over a recolored theme icon.
+        for size in ("256x256", "48x48"):
+            icon = Path("/usr/share/icons/hicolor") / size / "apps/youtube.png"
+            if icon.is_file():
+                report["youtubeIcon"] = icon.as_uri()
+                break
         print(json.dumps(report))
     except ValueError:
         print(json.dumps({"error": "Cannot read screen-time history"}))

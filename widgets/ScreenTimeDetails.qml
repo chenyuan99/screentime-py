@@ -46,6 +46,11 @@ Rectangle {
         return ""
     }
 
+    function websiteIcon(host) {
+        if (!/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/i.test(host)) return ""
+        return report?.youtubeIcon || iconFor("youtube")
+    }
+
     component Label: Text {
         textFormat: Text.PlainText
         font.family: "Noto Sans"
@@ -214,7 +219,8 @@ Rectangle {
                         anchors.fill: parent
                         anchors.margins: 3
                         sourceSize.width: 32; sourceSize.height: 32
-                        source: panel.sites ? "" : panel.iconFor(row.modelData.id)
+                        fillMode: Image.PreserveAspectFit
+                        source: panel.sites ? panel.websiteIcon(row.modelData.id) : panel.iconFor(row.modelData.id)
                     }
                     Label {
                         anchors.centerIn: parent
