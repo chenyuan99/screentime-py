@@ -202,7 +202,8 @@ Rectangle {
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar {}
             readonly property string query: search.text.toLowerCase().trim()
-            model: panel.entries.filter(e => !query || (e.name + " " + e.id).toLowerCase().includes(query))
+            model: panel.entries.filter(e => !query ||
+                [e.name, e.id, ...(e.domains || [])].join(" ").toLowerCase().includes(query))
             delegate: Item {
                 id: row
                 required property int index

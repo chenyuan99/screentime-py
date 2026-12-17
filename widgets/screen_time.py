@@ -52,9 +52,30 @@ def label(app):
     return (name[:1].upper() + name[1:])[:80]
 
 
-def ranked(counts, websites=False):
-    return [{"id": key, "name": key if websites else label(key), "seconds": ms / 1000}
+def ranked(counts):
+    return [{"id": key, "name": label(key), "seconds": ms / 1000}
             for key, ms in counts.most_common()]
+
+
+# Group alternate addresses for the same app only in the display layer.
+SITE_APPS = {
+    "youtube.com": ("YouTube", ("www.youtube.com", "m.youtube.com", "youtu.be",
+                                "www.youtu.be", "youtube-nocookie.com", "www.youtube-nocookie.com")),
+    "music.youtube.com": ("YT Music", ()),
+}
+
+
+def ranked_sites(counts):
+    totals = counts.copy()
+    rows = []
+    for host, (name, aliases) in SITE_APPS.items():
+        domains = [key for key in (host, *aliases) if key in totals]
+        if domains:
+            ms = sum(totals.pop(key) for key in domains)
+            rows.append({"id": host, "name": name, "domains": domains, "seconds": ms / 1000})
+    rows.extend({"id": host, "name": host, "seconds": ms / 1000}
+                for host, ms in totals.items())
+    return sorted(rows, key=lambda row: row["seconds"], reverse=True)
 
 
 def stayfocusd(config):
@@ -112,7 +133,7 @@ def summary(state, now):
                     hours = [v + s * 1000 for v, s in zip(hours, values)]
 
     def breakdown(apps, sites, total, title):
-        return {"title": title, "apps": ranked(apps), "sites": ranked(sites, True),
+        return {"title": title, "apps": ranked(apps), "sites": ranked_sites(sites),
                 "total": total / 1000, "focused": sum(apps.values()) / 1000,
                 "web": sum(sites.values()) / 1000}
 

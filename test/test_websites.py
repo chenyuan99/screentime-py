@@ -36,6 +36,25 @@ class WebsiteTest(unittest.TestCase):
         self.assertEqual(json.loads((self.folder / "2026-12-16.json").read_text()),
                          {"example.org": 7000})
 
+    def test_youtube_and_music_are_separate_display_apps(self):
+        self.folder.mkdir(parents=True)
+        original = {"www.youtube.com": 6000, "m.youtube.com": 3000,
+                    "music.youtube.com": 8000, "youtu.be": 500,
+                    "notyoutube.com": 100, "youtube.com.example.org": 25}
+        path = self.folder / "2026-12-17.json"
+        path.write_text(json.dumps(original))
+        data = summary(self.base, self.now)
+        for period in data["details"][6:]:
+            video, music, other, spoof = period["sites"]
+            self.assertEqual((video["name"], video["seconds"]), ("YouTube", 9.5))
+            self.assertIn("youtu.be", video["domains"])
+            self.assertEqual((music["name"], music["id"]), ("YT Music", "music.youtube.com"))
+            self.assertEqual(music["seconds"], 8)
+            self.assertEqual(other["name"], "notyoutube.com")
+            self.assertEqual(spoof["name"], "youtube.com.example.org")
+            self.assertAlmostEqual(sum(r["seconds"] for r in period["sites"]), period["web"])
+        self.assertEqual(json.loads(path.read_text()), original)
+
     def test_reject_urls_titles_and_long_gaps(self):
         for domain in ["", "../key", "foo.com?q=abc", "John Doe",
                        "https://example.com", "user@example.com", "<img>", "a..b"]:
