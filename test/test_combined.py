@@ -29,6 +29,19 @@ class CombinedTest(unittest.TestCase):
         self.assertEqual([r["seconds"] for r in report["topActivity"]], [13, 5, 2])
         self.assertTrue(report["details"][6]["title"].endswith(" 7"))
 
+    def test_obsidian_uses_one_desktop_id(self):
+        now = datetime(2026, 1, 7, 12)
+        start = midnight(now.date())
+        ids = ["md.obsidian.Obsidian", "Md.obsidian.Obsidian.desktop", "obsidian"]
+        rows = [(start + i * 1000, start + (i + 1) * 1000, app)
+                for i, app in enumerate(ids)]
+        report = build_report(now, lambda d: rows if d == now.date() else [], lambda d: {})
+        for period in report["details"][-2:]:
+            self.assertEqual(period["activity"], [
+                {"id": "obsidian", "name": "Obsidian", "kind": "app", "seconds": 3}
+            ])
+        self.assertEqual(report["apps"], [{"name": "Obsidian", "seconds": 3}])
+
     def test_partial_chrome_and_aliases(self):
         native, assigned = self.allocate(
             {"Google-Chrome.desktop": 45000, "com.google.Chrome": 15000, "editor": 2000},

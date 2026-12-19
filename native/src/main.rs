@@ -1,4 +1,6 @@
 #[cfg(feature = "desktop")]
+mod apps;
+#[cfg(feature = "desktop")]
 mod chrome;
 #[cfg(feature = "desktop")]
 mod icons;

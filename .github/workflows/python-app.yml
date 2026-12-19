@@ -41,6 +41,7 @@ jobs:
         with:
           node-version: "24"
       - run: node test/worker.test.js
+      - run: node test/app_catalog.test.js
   native-report:
     name: Rust report parity
     runs-on: ubuntu-latest

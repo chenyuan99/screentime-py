@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Resolve app names and icons from local launchers and group matching IDs in Top and the dashboard.
 - Install the Rust + GPUI card by default. Select the Python version with `--quickshell`.
 - Place the native card in an existing QuickShell column without running another tracker.
 

@@ -9,6 +9,7 @@ The default desktop uses Rust and GPUI. See [native checks and benchmark instruc
 ```sh
 python3 -m unittest discover -s test
 node test/worker.test.js
+node test/app_catalog.test.js
 ```
 
 CI also supports `python -m pytest -q` with pytest installed. The tests use temporary directories. Check the visual result with `qs -n -p "$PWD/widgets"` on Omarchy. Use temporary XDG config, data and state directories for screenshots.

@@ -7,7 +7,7 @@ The standalone installer enables a separate Omarchy app tracker unless you use `
 - **Omarchy Screen Time** records a focused app ID with start and end times. It ignores idle periods after two minutes. Some app IDs can contain hostnames. Incognito can still contribute to overall Chrome focus time.
 - **Screen Time · Website usage** looks at the active tab in the focused Chrome window. It accepts HTTP and HTTPS, skips incognito and internal pages, and discards paths, queries, credentials and ports. A hostname can include a private network name or a subdomain that identifies a person or organization.
 - **The native helper** receives a hostname, elapsed milliseconds and an end timestamp. It splits intervals across local midnight and saves daily totals per hostname. The extension skips gaps over 65 seconds. Closing Chrome may lose the last interval.
-- **The widget** reads the last week of activity and cached icons for recorded hosts. The QuickShell version also reads installed web app labels. It opens the Default profile’s Favicons database read-only. It never queries Chrome’s History database. Both versions keep the retrieved icons in memory.
+- **The widget** reads the last week of activity and cached icons for recorded hosts. Both interfaces use local launcher metadata for app labels, aliases and icons. Neither runs launcher commands to identify apps. The QuickShell version also reads installed web app labels. It opens the Default profile’s Favicons database read-only. It never queries Chrome’s History database. Both versions keep the retrieved icons in memory.
 
 ## Chrome permissions
 

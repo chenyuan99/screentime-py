@@ -1,4 +1,4 @@
-use crate::icons::Icons;
+use crate::{apps::Catalog, icons::Icons};
 use chrono::Local;
 #[cfg(target_os = "linux")]
 use gpui::layer_shell::{Anchor, KeyboardInteractivity, Layer, LayerShellOptions};
@@ -139,12 +139,10 @@ impl View {
         let path = self.root.clone();
         let compact = self.compact;
         let pending = cx.background_executor().spawn(async move {
-            screen_time::report(&path, Local::now()).map(|r| {
-                let icons = if compact {
-                    Icons::default()
-                } else {
-                    Icons::load(&r)
-                };
+            screen_time::report(&path, Local::now()).map(|mut r| {
+                let apps = Catalog::load();
+                apps.apply(&mut r);
+                let icons = Icons::load(&r, &apps, compact);
                 (r, icons)
             })
         });
@@ -288,6 +286,9 @@ impl View {
                             .child(
                                 row()
                                     .justify_between()
+                                    .when_some(self.icons.get(r), |s, image| {
+                                        s.child(img(image).size(unit(16.)).mr(unit(6.)).flex_none())
+                                    })
                                     .child(text(r.name.clone(), 13., TEXT).flex_1().truncate())
                                     .child(text(duration(r.ms, true), 13., SUB)),
                             )

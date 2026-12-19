@@ -7,9 +7,10 @@ publish = false
 
 [features]
 default = ["desktop"]
-desktop = ["dep:gpui", "dep:gpui_platform", "dep:rusqlite"]
+desktop = ["dep:gpui", "dep:gpui_platform", "dep:rusqlite", "dep:freedesktop-desktop-entry"]
 
 [dependencies]
+freedesktop-desktop-entry = { version = "0.8.4", default-features = false, optional = true }
 rusqlite = { version = "0.37", optional = true }
 chrono = "0.4"
 indexmap = "2"

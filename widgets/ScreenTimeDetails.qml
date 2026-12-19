@@ -221,7 +221,7 @@ Rectangle {
                         anchors.margins: 3
                         sourceSize.width: 32; sourceSize.height: 32
                         fillMode: Image.PreserveAspectFit
-                        source: row.isSite ? panel.websiteIcon(row.modelData.id) : panel.iconFor(row.modelData.id)
+                        source: row.isSite ? panel.websiteIcon(row.modelData.id) : row.modelData.appIcon || panel.iconFor(row.modelData.id)
                     }
                     Label {
                         anchors.centerIn: parent

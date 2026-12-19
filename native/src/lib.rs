@@ -152,6 +152,9 @@ fn allocate(apps: Counts, web: &Value) -> Usage {
                 | "chrome.exe"
         ) {
             chrome += ms;
+        } else if matches!(id, "md.obsidian.obsidian" | "obsidian") {
+            // The Wayland class differs from the desktop entry and icon name.
+            add(&mut usage.apps, "obsidian", ms);
         } else if let Some(key) = web_app(id).filter(|key| remaining.contains_key(*key)) {
             add(&mut usage.sites, key, ms);
             remaining[key] = (remaining[key] - ms).max(0);
@@ -410,6 +413,22 @@ pub fn report(root: &Path, now: DateTime<Local>) -> io::Result<Report> {
 mod tests {
     use super::*;
     use serde_json::json;
+    #[test]
+    fn obsidian_window_and_desktop_ids_share_one_row() {
+        let apps = Counts::from([
+            ("md.obsidian.Obsidian".into(), 1000),
+            ("Md.obsidian.Obsidian.desktop".into(), 2000),
+            ("obsidian".into(), 3000),
+        ]);
+        let period = allocate(apps, &json!({})).period(None);
+        assert_eq!(period.activity.len(), 1);
+        let row = &period.activity[0];
+        assert_eq!(row.id, "obsidian");
+        assert_eq!(row.name, "Obsidian");
+        assert_eq!(row.ms, 6000);
+        assert!(!row.site);
+    }
+
     #[test]
     fn largest_remainder_is_exact() {
         let apps = Counts::from([("Chrome.exe".into(), 7)]);

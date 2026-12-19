@@ -10,7 +10,7 @@ import time
 
 PLUGIN = "community.screen-time"
 SOURCE = "https://github.com/devmobasa/omarchy-screen-time"
-FILES = ("shell.qml", "ScreenTime.qml", "ScreenTimeDetails.qml", "activity.py",
+FILES = ("shell.qml", "ScreenTime.qml", "ScreenTimeDetails.qml", "AppCatalog.js", "activity.py",
          "screen_time.py", "site_identity.py", "brand-names.json")
 MARKER = ".screentime-py"
 

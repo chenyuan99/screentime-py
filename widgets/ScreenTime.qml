@@ -1,4 +1,5 @@
 import QtQuick
+import "AppCatalog.js" as Apps
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -35,7 +36,9 @@ Rectangle {
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
-                    card.report = JSON.parse(text)
+                    card.report = Apps.decorate(JSON.parse(text), DesktopEntries.applications.values,
+                                                id => DesktopEntries.byId(id),
+                                                name => Quickshell.iconPath(name, true))
                 } catch (error) {
                     card.report = {error: "Cannot load screen time"}
                 }
@@ -174,8 +177,16 @@ Rectangle {
                 required property var modelData
                 required property int index
                 width: 334; height: 27
+                Image {
+                    id: logo
+                    width: 16; height: 16
+                    source: entry.modelData.appIcon || ""
+                    sourceSize.width: 32; sourceSize.height: 32
+                    fillMode: Image.PreserveAspectFit
+                }
                 Label {
-                    width: 238
+                    x: logo.status === Image.Ready ? 22 : 0
+                    width: 238 - x
                     text: entry.modelData.name
                 }
                 Label {

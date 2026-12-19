@@ -129,6 +129,9 @@ def build_report(now, read_spans, read_sites, old=None, installed=None):
                 continue
             cursor = end  # overlapping records must not count twice
             week[index] += end - start
+            # Use the desktop entry and icon ID for Obsidian's Wayland class.
+            if app.lower().removesuffix(".desktop") in ("md.obsidian.obsidian", "obsidian"):
+                app = "obsidian"
             apps[app] += end - start
             if index != 6:
                 continue
