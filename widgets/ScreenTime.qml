@@ -28,6 +28,21 @@ Rectangle {
         return minutes < 60 ? minutes + " min" : Math.floor(minutes / 60) + "h " + minutes % 60 + "m"
     }
 
+    Loader { id: dock; source: "DockLookup.qml" }
+
+    function lookupApp(id) {
+        const match = dock.item?.resolve(id)
+        if (match?.id) return match
+        const key = id.replace(/\.desktop$/, "")
+        let entry = dock.item ? null : DesktopEntries.heuristicLookup(key)
+        if (!entry) {
+            const entries = DesktopEntries.applications.values.filter(
+                e => (e.command?.[0] || "").split("/").pop() === key)
+            if (entries.length === 1) entry = entries[0]
+        }
+        return entry ? {id: entry.id, name: entry.name, icons: [entry.icon || entry.id]} : match
+    }
+
     IdleMonitor { id: idle; timeout: 120; respectInhibitors: false }
     Process {
         id: reader
@@ -36,8 +51,7 @@ Rectangle {
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
-                    card.report = Apps.decorate(JSON.parse(text), DesktopEntries.applications.values,
-                                                id => DesktopEntries.byId(id),
+                    card.report = Apps.decorate(JSON.parse(text), id => card.lookupApp(id),
                                                 name => Quickshell.iconPath(name, true))
                 } catch (error) {
                     card.report = {error: "Cannot load screen time"}

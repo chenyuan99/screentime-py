@@ -15,6 +15,11 @@ Item {
     readonly property string position: [topMargin + offsetY, rightMargin, zoom.toFixed(5)].join(" ")
     property bool active: false
 
+    Loader {
+        source: "DockLookup.qml"
+        onLoaded: item.serve = true
+    }
+
     Component.onCompleted: {
         active = true
         settle.restart()

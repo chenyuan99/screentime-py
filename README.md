@@ -14,7 +14,7 @@ The screenshots show the QuickShell version using sample data. Both versions sha
 
 **Today** shows active time by hour. **Top** ranks your three most used apps and sites today. **Week** covers seven calendar days. Click the title or body to pick a day, search by name or domain, or scroll through all activity. In the native dashboard, type to search and use the arrow keys to move between days. Esc clears the search or closes the window.
 
-**App names and icons** come from local desktop launchers. The Top card and breakdown combine matching window IDs into a single app row on refresh. Newly installed apps can be recognized without changing saved activity. For missing or ambiguous metadata, Screen Time keeps the recorded label and uses a local fallback icon or initial.
+**App names and icons** come from local desktop launchers. The QuickShell widget and [QuickShell-managed GPUI card](native/README.md#place-the-native-card-in-a-quickshell-column) reuse the installed Omarchy dock’s matching rules when available. The GPUI dashboard shares the same lookup while the card host is running. The Top card and breakdown combine matching window IDs into a single app row on refresh. Newly installed apps can be recognized without changing saved activity. For missing or ambiguous metadata, Screen Time keeps the recorded label and uses a local fallback icon or initial.
 
 **[Rust + GPUI](native/README.md) is the default** on the main branch. The original QuickShell widget remains available with `--quickshell`. [Compare startup, memory and refresh times](native/README.md#local-benchmark).
 

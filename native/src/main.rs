@@ -3,6 +3,8 @@ mod apps;
 #[cfg(feature = "desktop")]
 mod chrome;
 #[cfg(feature = "desktop")]
+mod dock;
+#[cfg(feature = "desktop")]
 mod icons;
 #[cfg(feature = "desktop")]
 mod ui;

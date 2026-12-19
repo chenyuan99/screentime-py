@@ -20,7 +20,9 @@ cargo build --locked --release
 
 ## Place the native card in a QuickShell column
 
-From the repository root run `python3 install.py --no-start --widget-only` if the tracker is already enabled. Close any standalone card and copy [ScreenTimeSlot.qml](ScreenTimeSlot.qml) next to your host’s `shell.qml`. The following example assumes a top-right, bottom-layer PanelWindow named `root` with exclusion mode Ignore. Its column starts at the top, scales from its top-right corner and uses `root.zoom` (use 1 if unscaled).
+From the repository root run `python3 install.py --no-start --widget-only` if the tracker is already enabled. Close any standalone card and copy both [ScreenTimeSlot.qml](ScreenTimeSlot.qml) and [DockLookup.qml](../widgets/DockLookup.qml) next to your host’s `shell.qml`. The following example assumes a top-right, bottom-layer PanelWindow named `root` with exclusion mode Ignore. Its column starts at the top, scales from its top-right corner and uses `root.zoom` (use 1 if unscaled).
+
+The optional lookup imports Omarchy’s installed `/usr/share/omarchy/shell/plugins/dock/DockModel.js` to match terminal apps, web apps and icon names. It skips pinned browser and terminal grouping so each app keeps its own time. This module is internal to Omarchy. If an update moves it, QuickShell may log an import warning. Unmatched apps and standalone sessions use local desktop entries. To disable the bridge, remove the DockLookup loader from the slot and reload your host.
 
 Replace the old ScreenTime item in that column with this slot.
 
@@ -54,7 +56,7 @@ Restart the host. It launches and stops the card with its own process using `set
 
 The background reader refreshes every 30 seconds. Set up the [app tracker and optional Chrome extension](../README.md#install) if the charts are empty. See the [privacy guide](../PRIVACY.md). The `--report` flag prints private activity as JSON, including hostnames.
 
-The Rust engine reads a week of app spans and domain totals from `XDG_STATE_HOME`. It preserves pre-tracking minutes separately, clips overlap and future spans, and allocates Chrome time by local day before summing the week. The standalone binary includes the offline brand index and a snapshot of the Python product labels in `src/products.json`. The UI matches app IDs against local XDG and Omarchy launchers after allocating website time. It uses desktop IDs, startup classes, app flags, names and executable aliases. The Top card loads just its visible app icons. The breakdown resolves local PNG and SVG app icons and checks the default Chrome profile’s read-only favicon cache for sites in the top 160 weekly entries. Presentation changes leave the portable report and stored spans unchanged. If StayFocusd is installed in that profile, the header links to its dashboard and profile. Installed web-app label overrides remain a QuickShell feature.
+The Rust engine reads a week of app spans and domain totals from `XDG_STATE_HOME`. It preserves pre-tracking minutes separately, clips overlap and future spans, and allocates Chrome time by local day before summing the week. The standalone binary includes the offline brand index and a snapshot of the Python product labels in `src/products.json`. The UI matches app IDs against local XDG and Omarchy launchers after allocating website time. The fallback uses desktop IDs, startup classes, names and executable aliases. The Top card loads just its visible app icons. The breakdown resolves local PNG and SVG app icons and checks the default Chrome profile’s read-only favicon cache for sites in the top 160 weekly entries. Presentation changes leave the portable report and stored spans unchanged. If StayFocusd is installed in that profile, the header links to its dashboard and profile. Installed web-app label overrides remain a QuickShell feature.
 
 ## Local benchmark
 

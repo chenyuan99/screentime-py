@@ -122,12 +122,8 @@ fn local(roots: &[PathBuf], id: &str) -> Option<Arc<Image>> {
     None
 }
 
-// Omarchy uses its own icon for unregistered terminal tools. Arch installs
-// Electron as electron<VERSION>.png, while generic windows only say "electron".
+// Arch installs Electron with a versioned pixmap.
 fn fallback(roots: &[PathBuf], id: &str) -> Option<Arc<Image>> {
-    if let Some(cmd) = id.strip_prefix("org.omarchy.") {
-        return local(roots, cmd).or_else(|| local(roots, "omarchy"));
-    }
     if id.eq_ignore_ascii_case("electron") {
         for dir in roots {
             let files = std::fs::read_dir(dir.join("pixmaps"))
@@ -201,8 +197,9 @@ impl Icons {
                     icons.sites.insert(row.id.clone(), image);
                 }
             } else if let Some(image) = apps
-                .icon(&row.id)
-                .and_then(|name| launcher_icon(&roots, name))
+                .icons(&row.id)
+                .iter()
+                .find_map(|name| launcher_icon(&roots, name))
                 .or_else(|| local(&roots, &row.id))
                 .or_else(|| fallback(&roots, &row.id))
             {

@@ -1,4 +1,4 @@
-//! Local launcher metadata for the UI. Never execute a desktop entry.
+//! Resolve each distinct app once per refresh. Only presentation uses launcher metadata.
 use freedesktop_desktop_entry::{self as xdg, DesktopEntry};
 use screen_time::Report;
 use std::{
@@ -6,131 +6,120 @@ use std::{
     path::Path,
 };
 
-struct App {
+#[derive(serde::Deserialize)]
+pub struct App {
+    id: String,
     name: String,
-    icon: Option<String>,
+    icons: Vec<String>,
 }
 
 #[derive(Default)]
 pub struct Catalog {
     apps: HashMap<String, App>,
-    // Tied aliases are deliberately unresolved (e.g. two launchers running Electron).
-    aliases: HashMap<String, (u8, Option<String>)>,
+    icons: HashMap<String, Vec<String>>,
 }
 
-// Chrome creates different window classes for different paths in the same web app.
-fn chrome_host(class: &str) -> Option<&str> {
-    let (host, _) = class.strip_prefix("chrome-")?.split_once("__")?;
-    (!host.is_empty()).then_some(host)
+fn installed(locales: &[String]) -> Vec<DesktopEntry> {
+    let paths =
+        xdg::default_paths().chain([Path::new("/usr/share/omarchy/applications").to_owned()]);
+    let mut seen = HashSet::new();
+    xdg::Iter::new(paths)
+        .filter(|p| p.metadata().is_ok_and(|m| m.len() <= 512 * 1024))
+        .filter_map(|p| DesktopEntry::from_path(p, Some(locales)).ok())
+        .filter(|e| {
+            seen.insert(e.id().to_owned()) && !e.hidden() && e.type_() == Some("Application")
+        })
+        .collect()
+}
+
+// Standalone dashboards and apps without a dock entry use the desktop entry library.
+// Reject ambiguous executable names instead of attributing shared runners to one app.
+fn fallback(entries: &[DesktopEntry], raw: &str, locales: &[String]) -> Option<App> {
+    let raw = raw.strip_suffix(".desktop").unwrap_or(raw);
+    let key = raw
+        .strip_prefix("org.omarchy.")
+        .map(|s| format!("omarchy-{s}"));
+    let exact = entries
+        .iter()
+        .find(|e| e.id().eq_ignore_ascii_case(raw) || key.as_deref() == Some(e.id()));
+    let entry = exact.or_else(|| {
+        let id = xdg::unicase::Ascii::new(raw);
+        let mut matches = entries.iter().filter(|e| e.matches_wm_class(id));
+        if let Some(first) = matches.next() {
+            return matches.next().is_none().then_some(first);
+        }
+        if matches!(
+            raw,
+            "env" | "flatpak" | "sh" | "bash" | "electron" | "python3" | "omarchy-launch-webapp"
+        ) {
+            return None;
+        }
+        let mut candidates = entries.iter().filter(|e| {
+            !e.no_display()
+                && (xdg::find_app_by_id(std::slice::from_ref(e), id).is_some()
+                    || e.exec()
+                        .and_then(|cmd| cmd.split_whitespace().next())
+                        .and_then(|s| Path::new(s).file_name()?.to_str())
+                        .is_some_and(|s| s.eq_ignore_ascii_case(raw)))
+        });
+        let first = candidates.next()?;
+        candidates.next().is_none().then_some(first)
+    })?;
+    Some(App {
+        id: entry.id().to_owned(),
+        name: entry.name(locales)?.into_owned(),
+        icons: entry.icon().map(str::to_owned).into_iter().collect(),
+    })
 }
 
 impl Catalog {
-    pub fn load() -> Self {
+    pub fn load(report: &Report) -> Self {
+        let ids: Vec<_> = report
+            .days
+            .last()
+            .into_iter()
+            .flat_map(|day| &day.activity)
+            .filter(|r| !r.site)
+            .map(|r| r.id.as_str())
+            .collect();
+        let dock = crate::dock::lookup(&ids);
+        let entries = std::cell::OnceCell::new();
         let locales = xdg::get_languages_from_env();
-        let paths =
-            xdg::default_paths().chain([Path::new("/usr/share/omarchy/applications").to_owned()]);
-        let entries = xdg::Iter::new(paths)
-            .filter(|p| p.metadata().is_ok_and(|m| m.len() <= 512 * 1024))
-            .filter_map(|p| DesktopEntry::from_path(p, Some(&locales)).ok());
-        Self::build(entries, &locales)
+        Self::build(&ids, dock, |id| {
+            fallback(entries.get_or_init(|| installed(&locales)), id, &locales)
+        })
     }
 
-    fn build(entries: impl IntoIterator<Item = DesktopEntry>, locales: &[String]) -> Self {
-        let mut catalog = Self::default();
-        let mut seen = HashSet::new();
-        for entry in entries {
-            let id = entry.id();
-            // XDG user overrides, including Hidden=true, shadow system entries.
-            if !seen.insert(id.to_owned()) || entry.hidden() || entry.type_() != Some("Application")
-            {
-                continue;
+    fn build(
+        ids: &[&str],
+        dock: Option<Vec<App>>,
+        mut resolve: impl FnMut(&str) -> Option<App>,
+    ) -> Self {
+        let mut result = Self::default();
+        let mut replies = dock.unwrap_or_default().into_iter();
+        for &id in ids {
+            let mut app = replies.next();
+            if app.as_ref().is_none_or(|a| a.id.is_empty()) {
+                app = resolve(id).or(app);
             }
-            let Some(name) = entry.name(locales) else {
-                continue;
-            };
-            let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
-            if name.is_empty() || name.chars().count() > 128 {
-                continue;
-            }
-            catalog.alias(id, id, 5);
-            if let Some(class) = entry.startup_wm_class() {
-                catalog.alias(class, id, 4);
-                if let Some(host) = chrome_host(class) {
-                    catalog.alias(&format!("chrome-{host}__"), id, 1);
+            if let Some(mut app) = app {
+                if app.id.is_empty() {
+                    // Unmatched dock candidates originate from an untrusted window ID.
+                    app.icons.retain(|s| !s.contains('/'));
+                    result.icons.insert(id.to_owned(), app.icons);
+                } else {
+                    result
+                        .icons
+                        .insert(app.id.clone(), std::mem::take(&mut app.icons));
+                    result.apps.insert(id.to_owned(), app);
                 }
             }
-            if !entry.no_display() {
-                catalog.alias(&name, id, 3);
-                for arg in entry.exec().unwrap_or_default().split_whitespace() {
-                    if let Some(class) = arg.strip_prefix("--app-id=") {
-                        catalog.alias(class, id, 4);
-                    }
-                }
-                if let Some(bin) = entry
-                    .exec()
-                    .and_then(|cmd| cmd.split_whitespace().next())
-                    .and_then(|arg| Path::new(arg.trim_matches('"')).file_name()?.to_str())
-                {
-                    if !matches!(
-                        bin,
-                        "env"
-                            | "flatpak"
-                            | "sh"
-                            | "bash"
-                            | "electron"
-                            | "python3"
-                            | "omarchy-launch-webapp"
-                    ) {
-                        catalog.alias(bin, id, 2);
-                        if entry.terminal() {
-                            catalog.alias(&format!("org.omarchy.{bin}"), id, 3);
-                        }
-                    }
-                }
-                if let Some((_, tail)) = id.rsplit_once('.') {
-                    catalog.alias(tail, id, 1);
-                }
-            }
-            catalog.apps.insert(
-                id.to_owned(),
-                App {
-                    name,
-                    icon: entry.icon().map(str::to_owned),
-                },
-            );
         }
-        catalog
+        result
     }
 
-    fn alias(&mut self, key: &str, id: &str, priority: u8) {
-        let key = key.trim().to_ascii_lowercase();
-        if key.is_empty() {
-            return;
-        }
-        let (score, target) = self.aliases.entry(key).or_default();
-        if priority > *score {
-            *score = priority;
-            *target = Some(id.to_owned());
-        } else if priority == *score && target.as_deref() != Some(id) {
-            *target = None;
-        }
-    }
-
-    fn resolve(&self, raw: &str) -> Option<&str> {
-        let key = raw.to_ascii_lowercase();
-        let key = key.strip_suffix(".desktop").unwrap_or(&key);
-        if let Some((_, target)) = self.aliases.get(key) {
-            return target.as_deref();
-        }
-        if let Some(suffix) = key.strip_prefix("org.omarchy.") {
-            return self.aliases.get(&format!("omarchy-{suffix}"))?.1.as_deref();
-        }
-        let host = chrome_host(key)?;
-        self.aliases.get(&format!("chrome-{host}__"))?.1.as_deref()
-    }
-
-    pub fn icon(&self, id: &str) -> Option<&str> {
-        self.apps.get(id)?.icon.as_deref()
+    pub fn icons(&self, id: &str) -> &[String] {
+        self.icons.get(id).map(Vec::as_slice).unwrap_or_default()
     }
 
     // Resolve only after Chrome has been split into sites and residual app time.
@@ -141,13 +130,13 @@ impl Catalog {
             let mut positions = HashMap::new();
             for mut row in day.activity.drain(..) {
                 if !row.site
-                    && let Some(id) = self.resolve(&row.id)
+                    && let Some(app) = self.apps.get(&row.id)
                 {
-                    if row.id != "google-chrome" {
-                        row.name = self.apps[id].name.clone();
+                    if row.id != "google-chrome" && !app.name.is_empty() {
+                        row.name = app.name.clone();
                     }
-                    row.id = id.to_owned();
-                    let pos = *positions.entry(id).or_insert(rows.len());
+                    row.id.clone_from(&app.id);
+                    let pos = *positions.entry(&app.id).or_insert(rows.len());
                     if pos < rows.len() {
                         rows[pos].ms += row.ms;
                         continue;
@@ -175,76 +164,70 @@ mod tests {
     }
 
     #[test]
-    fn desktop_ids_classes_commands_and_localized_names() {
-        let catalog = Catalog::build(
-            [
-                entry(
-                    "dev.example.Paint",
-                    "Name=Studio\nName[fr]=Atelier\nIcon=paint-logo\nStartupWMClass=ColorStudio\nExec=/opt/studio/bin/paint-app %U",
-                ),
-                entry("omarchy-terminal", "Name=Terminal"),
-                entry("edit", "Name=Editor\nExec=edit %F\nTerminal=true"),
-                entry("work", "Name=Work\nExec=term --app-id=work-ui"),
-                entry(
-                    "Inbox",
-                    "Name=Inbox\nStartupWMClass=chrome-mail.example.org__-Default",
-                ),
-            ],
-            &["fr".into()],
-        );
-        for id in [
-            "dev.example.paint.desktop",
-            "COLORSTUDIO",
-            "paint-app",
-            "paint",
-            "Atelier",
-        ] {
-            assert_eq!(catalog.resolve(id), Some("dev.example.Paint"));
+    fn standalone_matches_local_launchers_without_guessing_shared_commands() {
+        let entries = [
+            entry(
+                "dev.example.Paint",
+                "Name=Studio\nName[fr]=Atelier\nIcon=paint-logo\nStartupWMClass=ColorStudio\nExec=/opt/studio/bin/paint-app %U",
+            ),
+            entry("a", "Name=First\nExec=shared"),
+            entry("b", "Name=Second\nExec=shared"),
+            entry("no", "Name=No\nExec=electron --foo"),
+        ];
+        for id in ["dev.example.paint.desktop", "COLORSTUDIO", "paint-app"] {
+            let app = fallback(&entries, id, &["fr".into()]).unwrap();
+            assert_eq!(app.id, "dev.example.Paint");
+            assert_eq!(app.name, "Atelier");
+            assert_eq!(app.icons, ["paint-logo"]);
         }
-        assert_eq!(catalog.icon("dev.example.Paint"), Some("paint-logo"));
-        assert_eq!(
-            catalog.resolve("org.omarchy.terminal"),
-            Some("omarchy-terminal")
-        );
-        assert_eq!(catalog.resolve("org.omarchy.edit"), Some("edit"));
-        assert_eq!(catalog.resolve("work-ui"), Some("work"));
-        assert_eq!(
-            catalog.resolve("chrome-mail.example.org__compose-Default"),
-            Some("Inbox")
-        );
-        assert_eq!(catalog.resolve("chrome-other.example.org__-Default"), None);
+        for id in ["shared", "electron", "not-installed"] {
+            assert!(fallback(&entries, id, &[]).is_none());
+        }
     }
 
     #[test]
-    fn user_entries_shadow_system_and_ambiguous_aliases_are_skipped() {
-        let catalog = Catalog::build(
-            [
-                entry("a", "Name=User\nExec=shared"),
-                entry("a", "Name=System\nStartupWMClass=old"),
-                entry("b", "Name=Other\nExec=shared"),
-                entry("gone", "Name=Hidden\nHidden=true"),
-                entry("gone", "Name=Visible"),
-                entry("no", "Name=No\nExec=electron --foo"),
-            ],
-            &[],
-        );
-        assert_eq!(catalog.apps["a"].name, "User");
-        for id in ["gone", "old", "shared", "electron", "not-installed"] {
-            assert!(catalog.resolve(id).is_none());
-        }
+    fn dock_wins_and_only_misses_use_fallback() {
+        let ids = [
+            "org.omarchy.edit",
+            "chrome-mail.example.org__compose-Default",
+            "code",
+            "unknown",
+        ];
+        let answers = [
+            ("edit", "Editor", "edit-logo"),
+            ("Inbox", "Inbox", "mail"),
+            ("", "", "code"),
+            ("", "", "/untrusted/icon.png"),
+        ];
+        let apps = answers.map(|(id, name, icon)| App {
+            id: id.into(),
+            name: name.into(),
+            icons: vec![icon.into()],
+        });
+        let catalog = Catalog::build(&ids, Some(apps.into()), |id| {
+            assert!(matches!(id, "code" | "unknown"));
+            fallback(&[entry("editor", "Name=Studio\nExec=code")], id, &[])
+        });
+        assert_eq!(catalog.apps[ids[0]].id, "edit");
+        assert_eq!(catalog.icons("edit"), ["edit-logo"]);
+        assert_eq!(catalog.apps[ids[1]].id, "Inbox");
+        assert_eq!(catalog.apps["code"].id, "editor");
+        assert!(catalog.icons("unknown").is_empty());
     }
 
     #[test]
     fn presentation_preserves_site_rows_chrome_budget_and_totals() {
+        let entries = [
+            entry(
+                "org.example.Writer",
+                "Name=Writer Pro\nStartupWMClass=writing",
+            ),
+            entry("google-chrome", "Name=Google Chrome"),
+        ];
         let catalog = Catalog::build(
-            [
-                entry(
-                    "org.example.Writer",
-                    "Name=Writer Pro\nStartupWMClass=writing",
-                ),
-                entry("google-chrome", "Name=Google Chrome"),
-            ],
-            &[],
+            &["writing", "org.example.Writer", "google-chrome"],
+            None,
+            |id| fallback(&entries, id, &[]),
         );
         let row = |id: &str, name: &str, ms, site| Row {
             id: id.into(),

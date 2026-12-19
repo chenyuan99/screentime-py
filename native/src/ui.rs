@@ -140,7 +140,7 @@ impl View {
         let compact = self.compact;
         let pending = cx.background_executor().spawn(async move {
             screen_time::report(&path, Local::now()).map(|mut r| {
-                let apps = Catalog::load();
+                let apps = Catalog::load(&r);
                 apps.apply(&mut r);
                 let icons = Icons::load(&r, &apps, compact);
                 (r, icons)
